@@ -9,19 +9,51 @@
     <div class="small opacity-75">User RBAC governance, CSV/Excel preview &amp; ingestion, commodity/mandi master data, ML training, and monitoring.</div>
   </div>
   <div class="d-flex flex-wrap gap-2">
-    <button id="admCollectBtn" class="btn btn-sm btn-success"><i class="bi bi-cloud-download me-1"></i>Run Data Sync</button>
-    <button id="admBenchBtn" class="btn btn-sm btn-outline-light"><i class="bi bi-speedometer2 me-1"></i>Benchmark Parquet</button>
+    <button id="admCollectBtn" type="button" class="btn btn-sm btn-success"><i class="bi bi-cloud-download me-1"></i>Run Data Sync</button>
+    <button id="admBenchBtn" type="button" class="btn btn-sm btn-outline-light"><i class="bi bi-speedometer2 me-1"></i>Benchmark Parquet</button>
     <a href="/api/v1/admin/export-dataset?data_mode=demo" class="btn btn-sm btn-outline-light"><i class="bi bi-download me-1"></i>Export Demo CSV</a>
   </div>
 </div>
 
+<!-- Admin Overview KPI Strip -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am text-uppercase">Registered Users</div>
+      <div class="am-kpi-value tabular-nums mt-1" id="admKpiUsers">—</div>
+      <div class="small text-muted-am">RBAC accounts</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am text-uppercase">Master Catalog</div>
+      <div class="am-kpi-value tabular-nums mt-1" id="admKpiMaster">—</div>
+      <div class="small text-muted-am">Commodities / Mandis</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am text-uppercase">Pending Quarantine</div>
+      <div class="am-kpi-value tabular-nums mt-1" id="admKpiPendingRej">—</div>
+      <div class="small text-muted-am">Validation alerts</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am text-uppercase">Model Registry</div>
+      <div class="am-kpi-value tabular-nums mt-1" id="admKpiModels">—</div>
+      <div class="small text-muted-am">Trained ML artifacts</div>
+    </div>
+  </div>
+</div>
+
 <!-- Tabbed Navigation -->
-<ul class="nav nav-pills mb-3 gap-2" id="adminTabs" role="tablist">
+<ul class="nav nav-pills mb-3 gap-2 pb-1" id="adminTabs" role="tablist">
   <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabUsers" type="button">Users &amp; Roles</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabData" type="button">Data &amp; Imports</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabMaster" type="button">Commodities &amp; Mandis</button></li>
   <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabModels" type="button">ML Models &amp; Storage</button></li>
-  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabLogs" type="button">Logs, Jobs &amp; Settings</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabLogs" type="button">Sources, Logs &amp; Settings</button></li>
 </ul>
 
 <div class="tab-content">
@@ -30,14 +62,17 @@
     <div class="am-card">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h6 class="fw-bold mb-0">User &amp; Role Management</h6>
-        <div class="d-flex gap-2">
-          <select id="admRoleFilter" class="form-select form-select-sm" style="width:auto;">
+        <div class="d-flex flex-wrap gap-2">
+          <select id="admRoleFilter" class="form-select form-select-sm" style="width:auto;" aria-label="Filter by role">
             <option value="">All Roles</option>
             <option value="farmer">Farmer</option>
             <option value="trader">Trader</option>
             <option value="admin">Admin</option>
           </select>
-          <input id="admUserSearch" type="search" class="form-control form-control-sm" style="max-width:220px;" placeholder="Search username or email..." />
+          <input id="admUserSearch" type="search" class="form-control form-control-sm" style="max-width:210px;" placeholder="Search username or email..." aria-label="Search users" />
+          <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#admCreateUserModal">
+            <i class="bi bi-person-plus me-1"></i>Add User
+          </button>
         </div>
       </div>
       <div class="table-responsive">
@@ -63,7 +98,7 @@
             </select>
             <div class="d-flex gap-2">
               <button type="button" id="admPreviewBtn" class="btn btn-sm btn-outline-primary flex-grow-1">Preview Records</button>
-              <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Validate &amp; Ingest</button>
+              <button type="submit" id="admIngestBtn" class="btn btn-sm btn-primary flex-grow-1">Validate &amp; Ingest</button>
             </div>
           </form>
           <div id="admPreviewBox" class="small mt-3 d-none"></div>
@@ -155,7 +190,7 @@
             <select id="admTrainMkt" class="form-select form-select-sm">
               {% for m in mandis %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
             </select>
-            <button type="submit" class="btn btn-sm btn-primary">Train &amp; Evaluate All 5 Models</button>
+            <button type="submit" id="admTrainBtn" class="btn btn-sm btn-primary">Train &amp; Evaluate All 5 Models</button>
           </form>
           <div id="admStorageStats" class="p-3 rounded border small text-muted-am">Loading storage stats...</div>
         </div>
@@ -174,12 +209,19 @@
     </div>
   </div>
 
-  <!-- 5. Logs, Jobs & Settings -->
+  <!-- 5. Sources, Logs, Jobs & Settings -->
   <div class="tab-pane fade" id="tabLogs">
     <div class="row g-3 mb-3">
       <div class="col-lg-6">
         <div class="am-card h-100">
-          <h6 class="fw-bold mb-2">Analytical Threshold Settings</h6>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="fw-bold mb-0">Analytical Threshold Settings</h6>
+            <div class="d-flex gap-2 small">
+              <a href="/evaluation">Evaluation</a>
+              <a href="/data-sources">Sources</a>
+              <a href="/data-quality">Quality</a>
+            </div>
+          </div>
           <form id="admSettingsForm" class="row g-2 align-items-end">
             <div class="col-4">
               <label class="form-label small" for="setArbThresh">Arbitrage %</label>
@@ -204,6 +246,17 @@
         </div>
       </div>
     </div>
+
+    <div class="am-card mb-3">
+      <h6 class="fw-bold mb-2">Configured Data Sources</h6>
+      <div class="table-responsive am-log-viewer">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Source</th><th>Type</th><th>Mode</th><th>Last Status</th><th>Toggle</th></tr></thead>
+          <tbody id="admSourcesBody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="row g-3">
       <div class="col-lg-6">
         <div class="am-card h-100">
@@ -230,90 +283,158 @@
     </div>
   </div>
 </div>
+
+<!-- Create User Modal -->
+<div class="modal fade" id="admCreateUserModal" tabindex="-1" aria-labelledby="admCreateUserLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="admCreateUserLabel">Provision New User Account</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="admCreateUserForm">
+        <div class="modal-body d-grid gap-2">
+          <div>
+            <label class="form-label small fw-semibold" for="nuUsername">Username</label>
+            <input id="nuUsername" type="text" class="form-control form-control-sm" minlength="3" required />
+          </div>
+          <div>
+            <label class="form-label small fw-semibold" for="nuEmail">Email</label>
+            <input id="nuEmail" type="email" class="form-control form-control-sm" required />
+          </div>
+          <div>
+            <label class="form-label small fw-semibold" for="nuFullName">Full Name</label>
+            <input id="nuFullName" type="text" class="form-control form-control-sm" minlength="2" required />
+          </div>
+          <div>
+            <label class="form-label small fw-semibold" for="nuPassword">Initial Password</label>
+            <input id="nuPassword" type="password" class="form-control form-control-sm" minlength="8" required />
+          </div>
+          <div>
+            <label class="form-label small fw-semibold" for="nuRole">Assigned Role</label>
+            <select id="nuRole" class="form-select form-select-sm">
+              <option value="farmer">Farmer</option>
+              <option value="trader">Trader</option>
+              <option value="admin">Administrator</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" id="nuSubmitBtn" class="btn btn-sm btn-primary">Create User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts_extra %}
 <script>
 async function loadAdminData() {
-  const search = document.getElementById("admUserSearch").value.trim();
-  const roleF = document.getElementById("admRoleFilter").value;
-  const [usersRes, rejRes, logsRes, commRes, mandiRes, modelsRes, jobsRes, setRes] = await Promise.all([
-    window.AgriAPI.request(`/api/v1/admin/users?search=${encodeURIComponent(search)}&role=${encodeURIComponent(roleF)}`),
-    window.AgriAPI.request("/api/v1/admin/rejected-records"),
-    window.AgriAPI.request("/api/v1/admin/logs"),
-    window.AgriAPI.request("/api/v1/admin/commodities"),
-    window.AgriAPI.request("/api/v1/admin/mandis"),
-    window.AgriAPI.request("/api/v1/admin/models"),
-    window.AgriAPI.request("/api/v1/admin/jobs"),
-    window.AgriAPI.request("/api/v1/admin/settings"),
-  ]);
-  const esc = window.AgriAPI.escapeHtml;
+  try {
+    const search = document.getElementById("admUserSearch").value.trim();
+    const roleF = document.getElementById("admRoleFilter").value;
+    const [usersRes, rejRes, logsRes, commRes, mandiRes, modelsRes, jobsRes, setRes] = await Promise.all([
+      window.AgriAPI.request(`/api/v1/admin/users?search=${encodeURIComponent(search)}&role=${encodeURIComponent(roleF)}`),
+      window.AgriAPI.request("/api/v1/admin/rejected-records"),
+      window.AgriAPI.request("/api/v1/admin/logs"),
+      window.AgriAPI.request("/api/v1/admin/commodities"),
+      window.AgriAPI.request("/api/v1/admin/mandis"),
+      window.AgriAPI.request("/api/v1/admin/models"),
+      window.AgriAPI.request("/api/v1/admin/jobs"),
+      window.AgriAPI.request("/api/v1/admin/settings"),
+    ]);
+    const esc = window.AgriAPI.escapeHtml;
 
-  document.getElementById("admUsersBody").innerHTML = (usersRes.items || []).map((u) => `
-    <tr>
-      <td class="fw-semibold">${esc(u.username)}</td>
-      <td>${esc(u.full_name)}</td>
-      <td>${esc(u.email)}</td>
-      <td>
-        <select class="form-select form-select-sm py-0 pe-4" style="min-width:104px;" onchange="changeUserRole(${u.id}, this.value)">
-          <option value="farmer" ${u.primary_role === "farmer" ? "selected" : ""}>Farmer</option>
-          <option value="trader" ${u.primary_role === "trader" ? "selected" : ""}>Trader</option>
-          <option value="admin" ${u.primary_role === "admin" ? "selected" : ""}>Admin</option>
-        </select>
-      </td>
-      <td>${u.is_active ? '<span class="am-badge-soft am-badge-success">Active</span>' : '<span class="am-badge-soft am-badge-danger">Inactive</span>'}</td>
-      <td>${u.created_at.slice(0, 10)}</td>
-      <td>${u.last_login_at ? u.last_login_at.slice(0, 16).replace("T", " ") : "Never"}</td>
-      <td>
-        <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? "Deactivate" : "Activate"}</button>
-      </td>
-    </tr>`).join("");
+    const usersList = usersRes.items || [];
+    const rejList = rejRes.items || [];
+    const commList = commRes.items || [];
+    const mandiList = mandiRes.items || [];
+    const modelList = modelsRes.items || [];
 
-  document.getElementById("admRejBody").innerHTML = (rejRes.items || []).map((r) => `
-    <tr>
-      <td><code>${esc(r.batch_id)}</code></td>
-      <td class="text-danger">${esc(r.rejection_reason)}</td>
-      <td>${r.resolved ? "Resolved" : "Pending"}</td>
-      <td>${r.resolved ? "" : `<button class="btn btn-sm btn-outline-success py-0 px-2" onclick="resolveRej(${r.id})">Resolve</button>`}</td>
-    </tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am">None</td></tr>';
+    document.getElementById("admKpiUsers").textContent = usersList.length;
+    document.getElementById("admKpiMaster").textContent = `${commList.length} / ${mandiList.length}`;
+    document.getElementById("admKpiPendingRej").textContent = rejList.filter((r) => !r.resolved).length;
+    document.getElementById("admKpiModels").textContent = modelList.length;
 
-  document.getElementById("admCommBody").innerHTML = (commRes.items || []).map((c) => `
-    <tr>
-      <td class="fw-semibold">${esc(c.name)}</td>
-      <td>${c.is_active ? '<span class="text-success">Active</span>' : '<span class="text-muted-am">Archived</span>'}</td>
-      <td><button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleComm(${c.id}, ${!c.is_active})">${c.is_active ? "Archive" : "Restore"}</button></td>
-    </tr>`).join("");
+    document.getElementById("admUsersBody").innerHTML = usersList.map((u) => `
+      <tr>
+        <td class="fw-semibold">${esc(u.username)}</td>
+        <td>${esc(u.full_name)}</td>
+        <td>${esc(u.email)}</td>
+        <td>
+          <select class="form-select form-select-sm py-0 pe-4" style="min-width:104px;" onchange="changeUserRole(${u.id}, this.value)">
+            <option value="farmer" ${u.primary_role === "farmer" ? "selected" : ""}>Farmer</option>
+            <option value="trader" ${u.primary_role === "trader" ? "selected" : ""}>Trader</option>
+            <option value="admin" ${u.primary_role === "admin" ? "selected" : ""}>Admin</option>
+          </select>
+        </td>
+        <td>${u.is_active ? '<span class="am-badge-soft am-badge-success">Active</span>' : '<span class="am-badge-soft am-badge-danger">Inactive</span>'}</td>
+        <td>${u.created_at.slice(0, 10)}</td>
+        <td>${u.last_login_at ? u.last_login_at.slice(0, 16).replace("T", " ") : "Never"}</td>
+        <td>
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? "Deactivate" : "Activate"}</button>
+        </td>
+      </tr>`).join("") || '<tr><td colspan="8" class="text-center text-muted-am py-3">No matching users.</td></tr>';
 
-  document.getElementById("admMandiBody").innerHTML = (mandiRes.items || []).map((m) => `
-    <tr>
-      <td class="fw-semibold">${esc(m.name)}</td>
-      <td>${m.is_active ? '<span class="text-success">Active</span>' : '<span class="text-muted-am">Disabled</span>'}</td>
-      <td><button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleMandi(${m.id}, ${!m.is_active})">${m.is_active ? "Disable" : "Enable"}</button></td>
-    </tr>`).join("");
+    document.getElementById("admRejBody").innerHTML = rejList.map((r) => `
+      <tr>
+        <td><code>${esc(r.batch_id)}</code></td>
+        <td class="text-danger">${esc(r.rejection_reason)}</td>
+        <td>${r.resolved ? '<span class="am-badge-soft am-badge-success">Resolved</span>' : '<span class="am-badge-soft am-badge-warning">Pending</span>'}</td>
+        <td>${r.resolved ? "" : `<button type="button" class="btn btn-sm btn-outline-success py-0 px-2" onclick="resolveRej(${r.id})">Resolve</button>`}</td>
+      </tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am">None</td></tr>';
 
-  const st = modelsRes.storage || {};
-  document.getElementById("admStorageStats").innerHTML =
-    `Demo Parquet: <strong>${((st.demo_bytes || 0) / 1048576).toFixed(2)} MB</strong><br/>Real Parquet: <strong>${((st.real_bytes || 0) / 1048576).toFixed(2)} MB</strong>`;
-  document.getElementById("admModelRegBody").innerHTML = (modelsRes.items || []).map((mr) => `
-    <tr>
-      <td class="fw-semibold">${esc(mr.model_name)}</td><td>${esc(mr.commodity_name)}</td><td>${esc(mr.market_name)}</td>
-      <td class="text-end num">${mr.training_rows}</td><td>${mr.trained_at.slice(0, 16).replace("T", " ")}</td>
-    </tr>`).join("");
+    document.getElementById("admCommBody").innerHTML = commList.map((c) => `
+      <tr>
+        <td class="fw-semibold">${esc(c.name)}</td>
+        <td>${c.is_active ? '<span class="text-success">Active</span>' : '<span class="text-muted-am">Archived</span>'}</td>
+        <td><button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleComm(${c.id}, ${!c.is_active})">${c.is_active ? "Archive" : "Restore"}</button></td>
+      </tr>`).join("");
 
-  document.getElementById("admJobsList").innerHTML = (jobsRes.jobs || []).map((j) => `
-    <div class="p-2 rounded border"><strong>${esc(j.name)}</strong><div class="text-muted-am">Next run: ${esc(j.next_run_time || "Configured")} (${esc(j.timezone)})</div></div>`).join("");
+    document.getElementById("admMandiBody").innerHTML = mandiList.map((m) => `
+      <tr>
+        <td class="fw-semibold">${esc(m.name)}</td>
+        <td>${m.is_active ? '<span class="text-success">Active</span>' : '<span class="text-muted-am">Disabled</span>'}</td>
+        <td><button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleMandi(${m.id}, ${!m.is_active})">${m.is_active ? "Disable" : "Enable"}</button></td>
+      </tr>`).join("");
 
-  document.getElementById("admScrapeBody").innerHTML = (logsRes.scraping_logs || []).map((s) => `
-    <tr><td>${esc(s.source_name)}</td><td>${esc(s.status)}</td><td>${s.records_fetched}</td><td>${s.created_at.slice(0, 16).replace("T", " ")}</td></tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am">No crawler logs yet.</td></tr>';
+    const st = modelsRes.storage || {};
+    document.getElementById("admStorageStats").innerHTML =
+      `Demo Parquet: <strong>${((st.demo_bytes || 0) / 1048576).toFixed(2)} MB</strong><br/>Real Parquet: <strong>${((st.real_bytes || 0) / 1048576).toFixed(2)} MB</strong>`;
+    document.getElementById("admModelRegBody").innerHTML = modelList.map((mr) => `
+      <tr>
+        <td class="fw-semibold">${esc(mr.model_name)}</td><td>${esc(mr.commodity_name)}</td><td>${esc(mr.market_name)}</td>
+        <td class="text-end num">${mr.training_rows}</td><td>${mr.trained_at.slice(0, 16).replace("T", " ")}</td>
+      </tr>`).join("") || '<tr><td colspan="5" class="text-center text-muted-am">No trained models registered yet.</td></tr>';
 
-  document.getElementById("admAuditBody").innerHTML = (logsRes.audit_logs || []).map((a) => `
-    <tr><td>${a.created_at.slice(0, 19).replace("T", " ")}</td><td>${esc(a.username || "anon")}</td><td><strong>${esc(a.action)}</strong></td><td>${esc(a.resource)}</td></tr>`).join("");
+    document.getElementById("admJobsList").innerHTML = (jobsRes.jobs || []).map((j) => `
+      <div class="p-2 rounded border"><strong>${esc(j.name)}</strong><div class="text-muted-am">Next run: ${esc(j.next_run_time || "Configured")} (${esc(j.timezone)})</div></div>`).join("");
 
-  (setRes.items || []).forEach((s) => {
-    if (s.key === "arbitrage_threshold_pct") document.getElementById("setArbThresh").value = s.value;
-    if (s.key === "volatility_low_pct") document.getElementById("setVolLow").value = s.value;
-    if (s.key === "volatility_high_pct") document.getElementById("setVolHigh").value = s.value;
-  });
+    document.getElementById("admSourcesBody").innerHTML = (logsRes.data_sources || []).map((d) => `
+      <tr>
+        <td class="fw-semibold">${esc(d.name)}</td>
+        <td><span class="badge bg-secondary-subtle text-body">${esc(d.source_type)}</span></td>
+        <td>${esc(d.data_mode)}</td>
+        <td>${esc(d.last_status)}</td>
+        <td><button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleSource(${d.id}, ${!d.is_enabled})">${d.is_enabled ? "Disable" : "Enable"}</button></td>
+      </tr>`).join("");
+
+    document.getElementById("admScrapeBody").innerHTML = (logsRes.scraping_logs || []).map((s) => `
+      <tr><td>${esc(s.source_name)}</td><td>${esc(s.status)}</td><td>${s.records_fetched}</td><td>${s.created_at.slice(0, 16).replace("T", " ")}</td></tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am">No crawler logs yet.</td></tr>';
+
+    document.getElementById("admAuditBody").innerHTML = (logsRes.audit_logs || []).map((a) => `
+      <tr><td>${a.created_at.slice(0, 19).replace("T", " ")}</td><td>${esc(a.username || "anon")}</td><td><strong>${esc(a.action)}</strong></td><td>${esc(a.resource)}</td></tr>`).join("");
+
+    (setRes.items || []).forEach((s) => {
+      if (s.key === "arbitrage_threshold_pct") document.getElementById("setArbThresh").value = s.value;
+      if (s.key === "volatility_low_pct") document.getElementById("setVolLow").value = s.value;
+      if (s.key === "volatility_high_pct") document.getElementById("setVolHigh").value = s.value;
+    });
+  } catch (err) {
+    window.AgriAPI.toast(err.message || "Failed to load admin console data.", "error");
+  }
 }
 
 window.changeUserRole = async function (id, role) {
@@ -335,18 +456,35 @@ window.toggleUser = async function (id, newState) {
 };
 
 window.toggleComm = async function (id, state) {
-  await window.AgriAPI.request(`/api/v1/admin/commodities/${id}?is_active=${state}`, { method: "PATCH" });
-  loadAdminData();
+  try {
+    await window.AgriAPI.request(`/api/v1/admin/commodities/${id}?is_active=${state}`, { method: "PATCH" });
+    window.AgriAPI.toast("Commodity status updated.", "success");
+    loadAdminData();
+  } catch (err) { window.AgriAPI.toast(err.message, "error"); }
 };
 
 window.toggleMandi = async function (id, state) {
-  await window.AgriAPI.request(`/api/v1/admin/mandis/${id}?is_active=${state}`, { method: "PATCH" });
-  loadAdminData();
+  try {
+    await window.AgriAPI.request(`/api/v1/admin/mandis/${id}?is_active=${state}`, { method: "PATCH" });
+    window.AgriAPI.toast("Mandi status updated.", "success");
+    loadAdminData();
+  } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+};
+
+window.toggleSource = async function (id, state) {
+  try {
+    const res = await window.AgriAPI.request(`/api/v1/admin/data-sources/${id}?is_enabled=${state}`, { method: "PATCH" });
+    window.AgriAPI.toast(res.message || "Data source updated.", "success");
+    loadAdminData();
+  } catch (err) { window.AgriAPI.toast(err.message, "error"); }
 };
 
 window.resolveRej = async function (id) {
-  await window.AgriAPI.request(`/api/v1/admin/rejected-records/${id}/resolve`, { method: "POST" });
-  loadAdminData();
+  try {
+    await window.AgriAPI.request(`/api/v1/admin/rejected-records/${id}/resolve`, { method: "POST" });
+    window.AgriAPI.toast("Rejected record resolved.", "success");
+    loadAdminData();
+  } catch (err) { window.AgriAPI.toast(err.message, "error"); }
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -354,15 +492,60 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("admUserSearch").addEventListener("input", loadAdminData);
   document.getElementById("admRoleFilter").addEventListener("change", loadAdminData);
 
+  document.getElementById("admCreateUserForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("nuSubmitBtn");
+    btn.disabled = true;
+    try {
+      await window.AgriAPI.request("/api/v1/admin/users", {
+        method: "POST",
+        body: JSON.stringify({
+          username: document.getElementById("nuUsername").value,
+          email: document.getElementById("nuEmail").value,
+          full_name: document.getElementById("nuFullName").value,
+          password: document.getElementById("nuPassword").value,
+          role: document.getElementById("nuRole").value,
+        }),
+      });
+      window.AgriAPI.toast("User account created.", "success");
+      e.target.reset();
+      const modalEl = document.getElementById("admCreateUserModal");
+      if (window.bootstrap && modalEl) {
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+      }
+      loadAdminData();
+    } catch (err) {
+      window.AgriAPI.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   document.getElementById("admCollectBtn").addEventListener("click", async () => {
-    await window.AgriAPI.request("/api/v1/admin/collect-data", { method: "POST" });
-    window.AgriAPI.toast("Data sync cycle completed.", "success");
-    loadAdminData();
+    const btn = document.getElementById("admCollectBtn");
+    btn.disabled = true;
+    try {
+      await window.AgriAPI.request("/api/v1/admin/collect-data", { method: "POST" });
+      window.AgriAPI.toast("Data sync cycle completed.", "success");
+      loadAdminData();
+    } catch (err) {
+      window.AgriAPI.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.getElementById("admBenchBtn").addEventListener("click", async () => {
-    const res = await window.AgriAPI.request("/api/v1/admin/benchmark", { method: "POST" });
-    window.AgriAPI.toast(`Parquet Benchmark: ${res.records_written} records in ${res.write_elapsed_sec}s (${res.throughput_rec_per_sec} rec/s)`, "info");
+    const btn = document.getElementById("admBenchBtn");
+    btn.disabled = true;
+    try {
+      const res = await window.AgriAPI.request("/api/v1/admin/benchmark", { method: "POST" });
+      window.AgriAPI.toast(`Parquet Benchmark: ${res.records_written} records in ${res.write_elapsed_sec}s (${res.throughput_rec_per_sec} rec/s)`, "info");
+    } catch (err) {
+      window.AgriAPI.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.getElementById("admPreviewBtn").addEventListener("click", async () => {
@@ -381,14 +564,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("admUploadForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = document.getElementById("admIngestBtn");
     const fd = new FormData();
     fd.append("file", document.getElementById("admUploadFile").files[0]);
     const mode = document.getElementById("admUploadMode").value;
+    btn.disabled = true;
     try {
       const res = await window.AgriAPI.request(`/api/v1/admin/import-data?data_mode=${mode}`, { method: "POST", body: fd });
       window.AgriAPI.toast(`Imported ${res.appended_count} valid rows (${res.rejected_count} rejected).`, "success");
       loadAdminData();
-    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+    } catch (err) {
+      window.AgriAPI.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.getElementById("admAddCommForm").addEventListener("submit", async (e) => {
@@ -428,6 +617,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("admTrainForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = document.getElementById("admTrainBtn");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Training...';
     try {
       await window.AgriAPI.request("/api/v1/admin/train-model", {
         method: "POST",
@@ -438,7 +630,12 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       window.AgriAPI.toast("Forecasting models trained & evaluated.", "success");
       loadAdminData();
-    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+    } catch (err) {
+      window.AgriAPI.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Train & Evaluate All 5 Models";
+    }
   });
 
   document.getElementById("admAliasForm").addEventListener("submit", async (e) => {
@@ -458,15 +655,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("admSettingsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await window.AgriAPI.request("/api/v1/admin/settings", {
-      method: "PUT",
-      body: JSON.stringify({
-        arbitrage_threshold_pct: parseFloat(document.getElementById("setArbThresh").value),
-        volatility_low_pct: parseFloat(document.getElementById("setVolLow").value),
-        volatility_high_pct: parseFloat(document.getElementById("setVolHigh").value),
-      }),
-    });
-    window.AgriAPI.toast("Settings updated.", "success");
+    try {
+      await window.AgriAPI.request("/api/v1/admin/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          arbitrage_threshold_pct: parseFloat(document.getElementById("setArbThresh").value),
+          volatility_low_pct: parseFloat(document.getElementById("setVolLow").value),
+          volatility_high_pct: parseFloat(document.getElementById("setVolHigh").value),
+        }),
+      });
+      window.AgriAPI.toast("Settings updated.", "success");
+    } catch (err) {
+      window.AgriAPI.toast(err.message, "error");
+    }
   });
 });
 </script>

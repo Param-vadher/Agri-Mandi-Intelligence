@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.analytics.evaluation_metrics import EvaluationMetrics
 from app.config import get_settings
 from app.core.permissions import record_audit_log, require_admin, verify_csrf
+from app.core.security import hash_password, validate_password_strength
 from app.core.sessions import revoke_all_user_sessions
 from app.crawlers.csv_importer import CSVImporter
 from app.database import get_db
@@ -27,6 +28,7 @@ from app.models.operations import (
     RejectedRecord,
     ScrapingLog,
 )
+from app.models.workspace import Watchlist
 from app.services.pipeline_service import PipelineService
 from app.services.report_generator import ReportGenerator
 from app.services.scheduler_service import pipeline_scheduler
@@ -38,6 +40,14 @@ router = APIRouter(prefix="/api/v1/admin", tags=["Administration"])
 class UserUpdateSchema(BaseModel):
     is_active: Optional[bool] = None
     role: Optional[Literal["farmer", "trader", "admin"]] = None
+
+
+class AdminUserCreateSchema(BaseModel):
+    username: str = Field(min_length=3, max_length=64)
+    email: str = Field(min_length=5, max_length=120)
+    full_name: str = Field(min_length=2, max_length=120)
+    password: str = Field(min_length=8, max_length=128)
+    role: Literal["farmer", "trader", "admin"] = "farmer"
 
 
 class AliasCreateSchema(BaseModel):
@@ -104,6 +114,57 @@ def list_users(
             }
         )
     return {"items": out}
+
+
+@router.post("/users", status_code=201)
+def create_user_by_admin(
+    payload: AdminUserCreateSchema,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+    _csrf: None = Depends(verify_csrf),
+):
+    """Allow an administrator to provision a Farmer, Trader, or Admin account."""
+    settings = get_settings()
+    ok, msg = validate_password_strength(payload.password, settings.PASSWORD_MIN_LENGTH)
+    if not ok:
+        raise HTTPException(status_code=422, detail=msg)
+
+    username = payload.username.strip()
+    email = payload.email.strip().lower()
+    if "@" not in email:
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    if db.query(User).filter((User.username == username) | (User.email == email)).first():
+        raise HTTPException(status_code=409, detail="Username or email already exists.")
+
+    role_obj = db.query(Role).filter(Role.name == payload.role).first()
+    if not role_obj:
+        role_obj = Role(name=payload.role, description=f"{payload.role.title()} role")
+        db.add(role_obj)
+        db.flush()
+
+    user = User(
+        username=username,
+        email=email,
+        full_name=payload.full_name.strip(),
+        password_hash=hash_password(payload.password),
+        is_active=True,
+        is_verified=True,
+    )
+    db.add(user)
+    db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role_obj.id))
+    db.add(Watchlist(user_id=user.id, name=f"{user.full_name} Watchlist"))
+    db.commit()
+    record_audit_log(
+        db,
+        action="admin_user_created",
+        resource=f"user:{user.username}",
+        user=admin,
+        ip_address=request.client.host if request.client else None,
+        details=f"role={payload.role}",
+    )
+    return {"id": user.id, "username": user.username, "primary_role": payload.role}
 
 
 @router.patch("/users/{user_id}")
@@ -386,6 +447,23 @@ def get_system_logs(db: Session = Depends(get_db), _admin: User = Depends(requir
     }
 
 
+@router.patch("/data-sources/{source_id}")
+def toggle_data_source(
+    source_id: int,
+    is_enabled: bool,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+    _csrf: None = Depends(verify_csrf),
+):
+    src = db.query(DataSource).filter(DataSource.id == source_id).first()
+    if not src:
+        raise HTTPException(status_code=404, detail="Data source not found.")
+    src.is_enabled = is_enabled
+    db.commit()
+    record_audit_log(db, "data_source_toggled", f"source:{src.name}", user=admin, details=f"is_enabled={is_enabled}")
+    return {"message": f"{src.name} {'enabled' if is_enabled else 'disabled'}."}
+
+
 @router.get("/jobs")
 def get_scheduler_jobs(_admin: User = Depends(require_admin)):
     return {"jobs": pipeline_scheduler.get_jobs_status()}
@@ -451,6 +529,9 @@ def admin_create_commodity(
     if not cat:
         raise HTTPException(status_code=404, detail="Category not found.")
     slug = payload.name.strip().lower().replace(" ", "_")
+    svg_rel = f"/static/images/commodities/{slug}.svg"
+    if not (get_settings().base_dir / "app" / "static" / "images" / "commodities" / f"{slug}.svg").exists():
+        svg_rel = "/static/images/branding/logo-compact.svg"
     c = Commodity(
         commodity_code=payload.commodity_code.strip().upper(),
         name=payload.name.strip(),
@@ -458,7 +539,7 @@ def admin_create_commodity(
         hindi_name=payload.hindi_name,
         gujarati_name=payload.gujarati_name,
         spoilage_risk_pct_per_day=payload.spoilage_risk_pct_per_day,
-        image_path=f"/static/images/commodities/{slug}.svg",
+        image_path=svg_rel,
         is_active=True,
     )
     db.add(c)

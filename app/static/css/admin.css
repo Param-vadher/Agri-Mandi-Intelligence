@@ -12,4 +12,27 @@
   font-size: 0.8rem;
   max-height: 360px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#adminTabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+#adminTabs .nav-link {
+  flex-shrink: 0;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 575.98px) {
+  .am-admin-header {
+    padding: 1.05rem;
+    border-radius: var(--am-radius-md);
+  }
 }

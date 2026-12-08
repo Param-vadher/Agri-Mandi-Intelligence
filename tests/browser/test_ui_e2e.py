@@ -199,14 +199,18 @@ def test_browser_full_user_and_admin_flows(live_server_url):
             page.wait_for_timeout(700)
             assert page.locator("#mandiLeafletMap").is_visible()
 
-            # 7. Admin Panel & Tabs
+            # 7. Admin Panel, KPIs, User Creation Modal, Data Sources & Tabs
             page.goto(f"{live_server_url}/admin", wait_until="networkidle")
             page.wait_for_timeout(900)
             assert page.locator("#admUsersBody tr").count() > 0
+            assert page.locator("#admKpiUsers").inner_text() != "—"
             page.screenshot(path=str(SCREENSHOT_DIR / "09_admin_panel.png"), full_page=False)
             page.click('button[data-bs-target="#tabMaster"]')
             page.wait_for_timeout(300)
             assert page.locator("#admCommBody tr").count() >= 20
+            page.click('button[data-bs-target="#tabLogs"]')
+            page.wait_for_timeout(300)
+            assert page.locator("#admSourcesBody tr").count() >= 4
 
             # 8. Responsive Viewport Checks (360, 390, 768, 1024, 1440, 1920) & Mobile Drawer Interaction
             for w, h in [(360, 780), (390, 844), (768, 1024), (1024, 768), (1440, 900), (1920, 1080)]:

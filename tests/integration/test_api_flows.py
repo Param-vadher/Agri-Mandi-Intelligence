@@ -188,3 +188,36 @@ def test_admin_collection_csv_upload_and_logs(client, db_session):
     )
     assert up.status_code == 200, up.text
     assert up.json()["raw_count"] == 1
+
+    # Admin user provisioning + DataSource toggle
+    uid = uuid.uuid4().hex[:8]
+    created_u = client.post(
+        "/api/v1/admin/users",
+        json={
+            "username": f"prov_{uid}",
+            "email": f"prov_{uid}@example.com",
+            "full_name": "Provisioned Trader",
+            "password": f"ProvPass@{uid}",
+            "role": "trader",
+        },
+        headers=csrf_headers(client),
+    )
+    assert created_u.status_code == 201, created_u.text
+    assert created_u.json()["primary_role"] == "trader"
+
+    logs = client.get("/api/v1/admin/logs").json()
+    first_src = logs["data_sources"][0]
+    tog = client.patch(
+        f"/api/v1/admin/data-sources/{first_src['id']}?is_enabled={str(first_src['is_enabled']).lower()}",
+        headers=csrf_headers(client),
+    )
+    assert tog.status_code == 200
+
+    from app.database import SessionLocal
+    from app.models.auth import User
+    db = SessionLocal()
+    try:
+        db.query(User).filter(User.username == f"prov_{uid}").delete()
+        db.commit()
+    finally:
+        db.close()
