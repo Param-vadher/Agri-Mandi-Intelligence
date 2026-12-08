@@ -1,6 +1,7 @@
 """Application configuration powered by Pydantic Settings."""
 
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import List
 import secrets
@@ -87,9 +88,20 @@ class Settings(BaseSettings):
             return secrets.token_hex(32)
         return value
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        if value.startswith("postgres://"):
+            return "postgresql://" + value[len("postgres://") :]
+        return value
+
     @property
     def allowed_origins_list(self) -> List[str]:
-        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+        origins = [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+        render_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+        if render_url and render_url not in origins:
+            origins.append(render_url)
+        return origins
 
     @property
     def is_production(self) -> bool:

@@ -70,6 +70,18 @@ run_scheduler.bat
 
 ---
 
+## Deploying to Render
+
+The repository includes a [render.yaml](render.yaml) blueprint and automatic startup database initialization (`ensure_database_initialized` in `app/main.py`) so SQLite tables and demonstration reference data are created cleanly even when `data/app.db` does not exist yet.
+
+- **Build Command:** `pip install -r requirements.txt && python scripts/setup_database.py && python scripts/seed_demo_data.py`
+- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health Check Path:** `/health`
+
+Note: On Render's free tier, the local filesystem is ephemeral across restarts/redeploys; attach a persistent disk or external database if user accounts and uploaded data must persist across redeploys.
+
+---
+
 ## Documentation Index
 
 - [Security Architecture & Controls](SECURITY.md)

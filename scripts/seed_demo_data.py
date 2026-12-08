@@ -16,129 +16,24 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from app.bootstrap import (
+    CATEGORIES_DATA,
+    COMMODITIES_DATA,
+    GRADES_DATA,
+    MANDIS_DATA,
+    STATES_DATA,
+    TRANSPORT_RATES_DATA,
+    seed_market_reference_tables,
+)
 from app.config import get_settings
 from app.crawlers.apmc_crawler import APMCCrawler
 from app.database import SessionLocal
-from app.models.market import (
-    Commodity,
-    CommodityAlias,
-    CommodityCategory,
-    CommodityGrade,
-    CommodityVariety,
-    District,
-    Mandi,
-    MarketDistance,
-    State,
-    TransportRate,
-)
 from app.models.operations import IngestionBatch, RejectedRecord
 from app.preprocessing.data_validator import DataValidator
 from app.preprocessing.regex_cleaner import AgriRegexCleaner, DEFAULT_COMMODITY_ALIASES
 from app.preprocessing.unit_converter import UnitConverter
 from app.storage.mandi_history_store import MandiHistoryStore
 from scripts.setup_database import main as setup_db_main
-
-STATES_DATA = [
-    ("Gujarat", "GJ", "West"),
-    ("Maharashtra", "MH", "West"),
-    ("Karnataka", "KA", "South"),
-    ("Rajasthan", "RJ", "North-West"),
-    ("Madhya Pradesh", "MP", "Central"),
-    ("Punjab", "PB", "North"),
-    ("Haryana", "HR", "North"),
-    ("Uttar Pradesh", "UP", "North"),
-]
-
-# 25 realistic Indian APMC markets across 8 priority states
-MANDIS_DATA = [
-    ("GJ-RAJ-01", "Rajkot APMC", "Gujarat", "Rajkot", 22.3039, 70.8022),
-    ("GJ-GON-01", "Gondal APMC", "Gujarat", "Rajkot", 21.9612, 70.7939),
-    ("GJ-UNJ-01", "Unjha APMC", "Gujarat", "Mehsana", 23.8037, 72.3912),
-    ("GJ-AMD-01", "Ahmedabad APMC", "Gujarat", "Ahmedabad", 23.0225, 72.5714),
-    ("GJ-SUR-01", "Surat APMC", "Gujarat", "Surat", 21.1702, 72.8311),
-    ("MH-LAS-01", "Lasalgaon APMC", "Maharashtra", "Nashik", 20.1436, 74.2392),
-    ("MH-PUN-01", "Pune APMC", "Maharashtra", "Pune", 18.5204, 73.8567),
-    ("MH-NAS-01", "Nashik APMC", "Maharashtra", "Nashik", 19.9975, 73.7898),
-    ("MH-NAG-01", "Nagpur APMC", "Maharashtra", "Nagpur", 21.1458, 79.0882),
-    ("KA-BLR-01", "Bengaluru APMC", "Karnataka", "Bengaluru Urban", 12.9716, 77.5946),
-    ("KA-HUB-01", "Hubballi APMC", "Karnataka", "Dharwad", 15.3647, 75.1240),
-    ("KA-MYS-01", "Mysuru APMC", "Karnataka", "Mysuru", 12.2958, 76.6394),
-    ("RJ-JAI-01", "Jaipur APMC", "Rajasthan", "Jaipur", 26.9124, 75.7873),
-    ("RJ-KOT-01", "Kota APMC", "Rajasthan", "Kota", 25.2138, 75.8648),
-    ("RJ-JOD-01", "Jodhpur APMC", "Rajasthan", "Jodhpur", 26.2389, 73.0243),
-    ("MP-IND-01", "Indore APMC", "Madhya Pradesh", "Indore", 22.7196, 75.8577),
-    ("MP-UJJ-01", "Ujjain APMC", "Madhya Pradesh", "Ujjain", 23.1765, 75.7885),
-    ("MP-BHO-01", "Bhopal APMC", "Madhya Pradesh", "Bhopal", 23.2599, 77.4126),
-    ("PB-LUD-01", "Ludhiana APMC", "Punjab", "Ludhiana", 30.9010, 75.8573),
-    ("PB-AMR-01", "Amritsar APMC", "Punjab", "Amritsar", 31.6340, 74.8723),
-    ("HR-KAR-01", "Karnal APMC", "Haryana", "Karnal", 29.6857, 76.9905),
-    ("HR-HIS-01", "Hisar APMC", "Haryana", "Hisar", 29.1492, 75.7217),
-    ("UP-AGR-01", "Agra APMC", "Uttar Pradesh", "Agra", 27.1767, 78.0081),
-    ("UP-LKO-01", "Lucknow APMC", "Uttar Pradesh", "Lucknow", 26.8467, 80.9462),
-    ("UP-KAN-01", "Kanpur APMC", "Uttar Pradesh", "Kanpur Nagar", 26.4499, 80.3319),
-]
-
-CATEGORIES_DATA = [
-    ("Cereals", "cereals", "Staple grain crops including wheat, rice, maize, and pearl millet.", "wheat"),
-    ("Vegetables", "vegetables", "Perishable horticultural vegetables like onion, potato, tomato, and garlic.", "carrot"),
-    ("Pulses", "pulses", "Protein-rich legumes including chickpea and pigeon pea.", "bean"),
-    ("Spices", "spices", "High-value aromatic spices including cumin, turmeric, coriander, and chilli.", "flame"),
-    ("Oilseeds", "oilseeds", "Oil-bearing crops including groundnut, soybean, mustard, sesame, and castor.", "droplet"),
-    ("Commercial Crops", "commercial-crops", "Industrial and cash crops including raw cotton.", "package"),
-]
-
-# (code, name, category, base_price_inr_qtl, seasonal_amp, daily_vol, spoilage_pct_day, shelf_days, hindi, gujarati, varieties)
-COMMODITIES_DATA = [
-    ("CMD-ONN", "Onion", "Vegetables", 2150.0, 0.24, 0.030, 1.4, 21, "प्याज", "ડુંગળી", ["Red", "Nasik Red", "White"]),
-    ("CMD-POT", "Potato", "Vegetables", 1680.0, 0.18, 0.024, 0.9, 35, "आलू", "બટાકા", ["Jyoti", "Kufri", "Local"]),
-    ("CMD-TOM", "Tomato", "Vegetables", 2450.0, 0.35, 0.048, 3.2, 7, "टमाटर", "ટામેટા", ["Hybrid", "Desi"]),
-    ("CMD-WHT", "Wheat", "Cereals", 2480.0, 0.08, 0.011, 0.1, 180, "गेहूँ", "ઘઉં", ["Lokwan", "Sharbati", "GW-496"]),
-    ("CMD-RIC", "Rice", "Cereals", 3650.0, 0.09, 0.012, 0.1, 180, "चावल", "ચોખા", ["Basmati", "Sona Masoori", "IR-64"]),
-    ("CMD-COT", "Cotton", "Commercial Crops", 7150.0, 0.11, 0.016, 0.15, 150, "कपास", "કપાસ", ["Shankar-6", "MCU-5"]),
-    ("CMD-GRD", "Groundnut", "Oilseeds", 6150.0, 0.12, 0.017, 0.25, 120, "मूंगफली", "મગફળી", ["G-20", "Bold", "Java"]),
-    ("CMD-CUM", "Cumin", "Spices", 24800.0, 0.16, 0.025, 0.15, 180, "जीरा", "જીરું", ["Unjha Bold", "Singapore-99"]),
-    ("CMD-SOY", "Soybean", "Oilseeds", 4650.0, 0.11, 0.016, 0.2, 150, "सोयाबीन", "સોયાબીન", ["Yellow", "JS-335"]),
-    ("CMD-MAI", "Maize", "Cereals", 2180.0, 0.10, 0.014, 0.2, 120, "मक्का", "મકાઈ", ["Yellow", "Hybrid"]),
-    ("CMD-BAJ", "Bajra", "Cereals", 2320.0, 0.09, 0.013, 0.15, 150, "बाजरा", "બાજરી", ["Desi", "Hybrid"]),
-    ("CMD-MUS", "Mustard", "Oilseeds", 5650.0, 0.11, 0.015, 0.15, 180, "सरसों", "રાયડો", ["Black", "Pusa Bold"]),
-    ("CMD-GAR", "Garlic", "Vegetables", 8900.0, 0.22, 0.028, 0.6, 60, "लहसुन", "લસણ", ["Desi", "Ooty"]),
-    ("CMD-TUR", "Turmeric", "Spices", 13200.0, 0.14, 0.020, 0.15, 240, "हल्दी", "હળદર", ["Salem", "Rajapuri"]),
-    ("CMD-COR", "Coriander", "Spices", 7450.0, 0.15, 0.021, 0.2, 180, "धनिया", "ધાણા", ["Eagle", "Badami"]),
-    ("CMD-CHL", "Chilli", "Spices", 15600.0, 0.18, 0.026, 0.4, 90, "लाल मिर्च", "લાલ મરચું", ["Guntur Sannam", "Teja"]),
-    ("CMD-CHK", "Chickpea", "Pulses", 5850.0, 0.10, 0.014, 0.15, 180, "चना", "ચણા", ["Desi", "Kabuli"]),
-    ("CMD-SES", "Sesame", "Oilseeds", 12400.0, 0.12, 0.018, 0.2, 150, "तिल", "તલ", ["White", "Black"]),
-    ("CMD-CAS", "Castor", "Oilseeds", 5950.0, 0.10, 0.015, 0.1, 200, "अरंडी", "એરંડા", ["GCH-7", "Hybrid"]),
-    ("CMD-PIG", "Pigeon pea", "Pulses", 9400.0, 0.12, 0.017, 0.15, 180, "तूर/अरहर", "તુવેર", ["Red", "White"]),
-]
-
-GRADES_DATA = [
-    ("FAQ", "Fair Average Quality (FAQ)", "Standard market-accepted wholesale grade."),
-    ("Grade-A", "Grade-A Premium", "Superior size, uniformity, and low moisture content."),
-    ("Medium", "Medium Grade", "Standard mid-tier commercial sorting grade."),
-]
-
-TRANSPORT_RATES_DATA = [
-    ("Mini Truck (Tata Ace)", 15.0, 18.0, 16.0, 16.0, 120.0, "Illustrative regional short-haul rate."),
-    ("Light Commercial Vehicle (LCV 407)", 40.0, 26.0, 15.0, 15.0, 160.0, "Illustrative intra-state mandi transport."),
-    ("Medium Truck (6-Wheeler)", 90.0, 38.0, 14.0, 14.0, 220.0, "Illustrative inter-district wholesale haulage."),
-    ("Heavy Truck (10-Wheeler)", 160.0, 52.0, 12.0, 12.0, 280.0, "Illustrative inter-state long-haul freight."),
-    ("Multi-Axle Trailer", 250.0, 68.0, 11.0, 11.0, 340.0, "Illustrative bulk corridor freight rate."),
-]
-
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp = math.radians(lat2 - lat1)
-    dl = math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-
-
-def estimate_road_distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    # Synthetic road detour factor (1.26x) on top of great-circle distance, explicitly labelled synthetic
-    straight = haversine_km(lat1, lon1, lat2, lon2)
-    return round(max(12.0, straight * 1.26), 1)
 
 
 def generate_sample_raw_fixtures(sample_dir: Path) -> None:
@@ -290,149 +185,9 @@ def main() -> None:
     rng = np.random.default_rng(42)
     db = SessionLocal()
     try:
-        # 1. Seed States & Districts
-        state_objs = {}
-        for name, code, region in STATES_DATA:
-            st = db.query(State).filter(State.name == name).first()
-            if not st:
-                st = State(name=name, code=code, region=region)
-                db.add(st)
-                db.flush()
-            state_objs[name] = st
-
-        district_objs = {}
-        for _, _, state_name, dist_name, _, _ in MANDIS_DATA:
-            st = state_objs[state_name]
-            key = (st.id, dist_name)
-            if key not in district_objs:
-                d = db.query(District).filter(District.state_id == st.id, District.name == dist_name).first()
-                if not d:
-                    d = District(state_id=st.id, name=dist_name)
-                    db.add(d)
-                    db.flush()
-                district_objs[key] = d
-
-        # 2. Seed Mandis
-        mandi_objs = {}
-        for code, mname, sname, dname, lat, lon in MANDIS_DATA:
-            m = db.query(Mandi).filter(Mandi.market_code == code).first()
-            if not m:
-                st = state_objs[sname]
-                dist = district_objs[(st.id, dname)]
-                m = Mandi(
-                    market_code=code,
-                    name=mname,
-                    state_id=st.id,
-                    district_id=dist.id,
-                    latitude=lat,
-                    longitude=lon,
-                    coordinates_verified=False,
-                    is_active=True,
-                    is_demo=True,
-                    notes="Demonstration APMC identity with approximate city-center coordinates.",
-                )
-                db.add(m)
-                db.flush()
-            mandi_objs[mname] = m
-
-        # 3. Seed Categories, Grades, Commodities, Varieties, Aliases
-        cat_objs = {}
-        for cname, slug, desc, icon in CATEGORIES_DATA:
-            c = db.query(CommodityCategory).filter(CommodityCategory.name == cname).first()
-            if not c:
-                c = CommodityCategory(name=cname, slug=slug, description=desc, icon_name=icon)
-                db.add(c)
-                db.flush()
-            cat_objs[cname] = c
-
-        for gcode, gname, gdesc in GRADES_DATA:
-            if not db.query(CommodityGrade).filter(CommodityGrade.code == gcode).first():
-                db.add(CommodityGrade(code=gcode, display_name=gname, description=gdesc))
-
-        comm_objs = {}
-        for ccode, cname, cat_name, _, _, _, spoil, shelf, hi, gu, varieties in COMMODITIES_DATA:
-            cmd = db.query(Commodity).filter(Commodity.name == cname).first()
-            if not cmd:
-                cmd = Commodity(
-                    commodity_code=ccode,
-                    name=cname,
-                    hindi_name=hi,
-                    gujarati_name=gu,
-                    category_id=cat_objs[cat_name].id,
-                    default_unit="Quintal",
-                    spoilage_risk_pct_per_day=spoil,
-                    shelf_life_days=shelf,
-                    image_path=f"/static/images/commodities/{cname.lower().replace(' ', '_')}.svg",
-                    description=f"Wholesale agricultural market coverage for {cname} ({hi} / {gu}).",
-                    is_active=True,
-                )
-                db.add(cmd)
-                db.flush()
-            comm_objs[cname] = cmd
-            for vname in varieties:
-                if not db.query(CommodityVariety).filter(CommodityVariety.commodity_id == cmd.id, CommodityVariety.name == vname).first():
-                    db.add(CommodityVariety(commodity_id=cmd.id, name=vname))
-
-        for alias_txt, canonical_name in DEFAULT_COMMODITY_ALIASES.items():
-            cmd = comm_objs.get(canonical_name)
-            if cmd and not db.query(CommodityAlias).filter(CommodityAlias.alias_text == alias_txt).first():
-                db.add(CommodityAlias(commodity_id=cmd.id, alias_text=alias_txt, language="multi", is_regex=False))
-
-        # 4. Seed Transport Rates
-        for vtype, cap, rate_km, load_c, unload_c, toll_100, note in TRANSPORT_RATES_DATA:
-            if not db.query(TransportRate).filter(TransportRate.vehicle_type == vtype).first():
-                db.add(
-                    TransportRate(
-                        vehicle_type=vtype,
-                        capacity_quintals=cap,
-                        rate_per_km_inr=rate_km,
-                        loading_charge_per_quintal=load_c,
-                        unloading_charge_per_quintal=unload_c,
-                        toll_estimate_per_100km=toll_100,
-                        is_illustrative=True,
-                        notes=note,
-                    )
-                )
-
-        # 5. Seed Pairwise Synthetic Road Distances
-        mandi_list = list(mandi_objs.values())
-        dist_rows = []
-        for src in mandi_list:
-            for dst in mandi_list:
-                if src.id == dst.id:
-                    continue
-                km = estimate_road_distance_km(src.latitude, src.longitude, dst.latitude, dst.longitude)
-                hrs = round(km / 44.0, 2)
-                dist_rows.append(
-                    {
-                        "source_market_id": src.market_code,
-                        "source_mandi": src.name,
-                        "destination_market_id": dst.market_code,
-                        "destination_mandi": dst.name,
-                        "road_distance_km": km,
-                        "estimated_hours": hrs,
-                        "distance_source": "synthetic_road_estimate",
-                    }
-                )
-                exists = (
-                    db.query(MarketDistance)
-                    .filter(
-                        MarketDistance.source_mandi_id == src.id,
-                        MarketDistance.destination_mandi_id == dst.id,
-                    )
-                    .first()
-                )
-                if not exists:
-                    db.add(
-                        MarketDistance(
-                            source_mandi_id=src.id,
-                            destination_mandi_id=dst.id,
-                            road_distance_km=km,
-                            estimated_hours=hrs,
-                            distance_source="synthetic_road_estimate",
-                        )
-                    )
-        db.commit()
+        # 1-5. Seed States, Districts, Mandis, Categories, Grades, Commodities, Transport Rates, Distances
+        seed_res = seed_market_reference_tables(db)
+        dist_rows = seed_res["dist_rows"]
 
         # 6. Export SQLite reference tables to data/sample/*.csv and json
         sample_dir = settings.sample_dir

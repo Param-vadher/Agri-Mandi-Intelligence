@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import text
 
+from app.bootstrap import ensure_database_initialized
 from app.config import get_settings
 from app.core.exceptions import AgriMandiError
 from app.core.logger import configure_logging, get_logger
@@ -30,6 +31,7 @@ error_templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings.ensure_directories()
+    ensure_database_initialized()
     if settings.SCHEDULER_ENABLED and settings.APP_ENV != "test":
         pipeline_scheduler.start()
     logger.info("AgriMandi Intelligence started (env=%s, demo_mode=%s).", settings.APP_ENV, settings.DEMO_MODE)
