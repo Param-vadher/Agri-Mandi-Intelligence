@@ -8,22 +8,44 @@ document.addEventListener("DOMContentLoaded", () => {
     tippy("[data-tippy-content]", { theme: "translucent", delay: [120, 40] });
   }
 
-  // Sidebar collapse (desktop) & offcanvas drawer (mobile)
+  // Sidebar hover-expand / auto-minimize (desktop) & toggle button / offcanvas drawer (mobile)
+  const sidebarEl = document.querySelector(".am-sidebar");
   const sidebarToggle = document.getElementById("sidebarToggleBtn");
+  let sidebarPinnedOpen = localStorage.getItem("agrimandi_sidebar_pinned") === "true";
+
+  const savedCollapsed = localStorage.getItem("agrimandi_sidebar_collapsed") === "true";
+  if (savedCollapsed && !sidebarPinnedOpen && window.innerWidth >= 992) {
+    document.body.classList.add("sidebar-collapsed");
+  }
+
+  if (sidebarEl) {
+    sidebarEl.addEventListener("mouseenter", () => {
+      if (window.innerWidth >= 992 && document.body.classList.contains("sidebar-collapsed")) {
+        document.body.classList.add("sidebar-hover-expanded");
+      }
+    });
+    sidebarEl.addEventListener("mouseleave", () => {
+      if (window.innerWidth >= 992) {
+        document.body.classList.remove("sidebar-hover-expanded");
+        if (!sidebarPinnedOpen && !document.body.classList.contains("sidebar-collapsed")) {
+          document.body.classList.add("sidebar-collapsed");
+          localStorage.setItem("agrimandi_sidebar_collapsed", "true");
+          setTimeout(() => window.dispatchEvent(new Event("resize")), 240);
+        }
+      }
+    });
+  }
+
   if (sidebarToggle) {
-    const savedCollapsed = localStorage.getItem("agrimandi_sidebar_collapsed") === "true";
-    if (savedCollapsed && window.innerWidth >= 992) {
-      document.body.classList.add("sidebar-collapsed");
-    }
     sidebarToggle.addEventListener("click", () => {
       if (window.innerWidth < 992) {
         document.body.classList.toggle("sidebar-mobile-open");
       } else {
-        document.body.classList.toggle("sidebar-collapsed");
-        localStorage.setItem(
-          "agrimandi_sidebar_collapsed",
-          document.body.classList.contains("sidebar-collapsed")
-        );
+        document.body.classList.remove("sidebar-hover-expanded");
+        const isNowCollapsed = document.body.classList.toggle("sidebar-collapsed");
+        sidebarPinnedOpen = !isNowCollapsed;
+        localStorage.setItem("agrimandi_sidebar_collapsed", String(isNowCollapsed));
+        localStorage.setItem("agrimandi_sidebar_pinned", String(sidebarPinnedOpen));
       }
       setTimeout(() => window.dispatchEvent(new Event("resize")), 240);
     });

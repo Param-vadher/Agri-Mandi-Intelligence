@@ -15,7 +15,8 @@
   bottom: 0;
   left: 0;
   z-index: 1040;
-  transition: width var(--am-transition), transform var(--am-transition);
+  overflow-x: hidden;
+  transition: width var(--am-transition), transform var(--am-transition), box-shadow var(--am-transition);
   border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -26,11 +27,14 @@
   justify-content: space-between;
   padding: 0 1rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .am-sidebar-scroll {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 0.75rem 0.7rem 1.5rem;
 }
 
@@ -41,6 +45,8 @@
   text-transform: uppercase;
   color: #64748B;
   padding: 0.9rem 0.75rem 0.35rem;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .am-sidebar-link {
@@ -53,6 +59,7 @@
   color: var(--am-sidebar-text);
   font-size: 0.89rem;
   font-weight: 500;
+  white-space: nowrap;
   transition: background-color var(--am-transition), color var(--am-transition), transform var(--am-transition);
 }
 
@@ -76,7 +83,7 @@
   flex-shrink: 0;
 }
 
-/* Collapsed Desktop Sidebar */
+/* Collapsed Desktop Sidebar (auto-minimized rail, expands smoothly on hover) */
 body.sidebar-collapsed .am-sidebar {
   width: var(--am-sidebar-collapsed);
 }
@@ -88,8 +95,51 @@ body.sidebar-collapsed .am-sidebar .am-brand-full {
 body.sidebar-collapsed .am-sidebar .am-brand-compact {
   display: inline-block !important;
 }
+body.sidebar-collapsed .am-sidebar .am-sidebar-brand {
+  justify-content: center;
+  padding: 0 0.5rem;
+}
+body.sidebar-collapsed .am-sidebar .am-sidebar-link {
+  justify-content: center;
+  padding: 0.58rem 0.5rem;
+}
 body.sidebar-collapsed .am-main {
   margin-left: var(--am-sidebar-collapsed);
+}
+
+@media (min-width: 992px) {
+  body.sidebar-collapsed.sidebar-hover-expanded .am-sidebar,
+  body.sidebar-collapsed .am-sidebar:hover {
+    width: var(--am-sidebar-width);
+    box-shadow: var(--am-shadow-lg);
+  }
+  body.sidebar-collapsed.sidebar-hover-expanded .am-sidebar .am-sidebar-label,
+  body.sidebar-collapsed .am-sidebar:hover .am-sidebar-label {
+    display: inline-block;
+    animation: amFadeUp 180ms ease both;
+  }
+  body.sidebar-collapsed.sidebar-hover-expanded .am-sidebar .am-sidebar-section,
+  body.sidebar-collapsed .am-sidebar:hover .am-sidebar-section {
+    display: block;
+  }
+  body.sidebar-collapsed.sidebar-hover-expanded .am-sidebar .am-brand-full,
+  body.sidebar-collapsed .am-sidebar:hover .am-brand-full {
+    display: inline-block;
+  }
+  body.sidebar-collapsed.sidebar-hover-expanded .am-sidebar .am-brand-compact,
+  body.sidebar-collapsed .am-sidebar:hover .am-brand-compact {
+    display: none !important;
+  }
+  body.sidebar-collapsed.sidebar-hover-expanded .am-sidebar .am-sidebar-brand,
+  body.sidebar-collapsed .am-sidebar:hover .am-sidebar-brand {
+    justify-content: space-between;
+    padding: 0 1rem;
+  }
+  body.sidebar-collapsed.sidebar-hover-expanded .am-sidebar .am-sidebar-link,
+  body.sidebar-collapsed .am-sidebar:hover .am-sidebar-link {
+    justify-content: flex-start;
+    padding: 0.56rem 0.78rem;
+  }
 }
 
 .am-main {

@@ -110,9 +110,18 @@ def test_browser_full_user_and_admin_flows(live_server_url):
             assert page.locator("#kpiCommodities").inner_text() != "—"
             page.screenshot(path=str(SCREENSHOT_DIR / "03_dashboard.png"), full_page=False)
 
-            # Sidebar Collapse Check
+            # Sidebar Collapse & Hover-Expand / Auto-Minimize Check
             page.click("#sidebarToggleBtn")
             assert "sidebar-collapsed" in (page.locator("body").get_attribute("class") or "")
+            page.locator(".am-sidebar").hover(position={"x": 30, "y": 150})
+            page.wait_for_timeout(300)
+            assert "sidebar-hover-expanded" in (page.locator("body").get_attribute("class") or "")
+            assert page.locator(".am-sidebar").bounding_box()["width"] >= 240
+            page.mouse.move(600, 300)
+            page.wait_for_timeout(300)
+            assert "sidebar-hover-expanded" not in (page.locator("body").get_attribute("class") or "")
+            assert "sidebar-collapsed" in (page.locator("body").get_attribute("class") or "")
+            assert page.locator(".am-sidebar").bounding_box()["width"] <= 90
             page.click("#sidebarToggleBtn")
 
             # 3. Mandi Prices Explorer, Commodities Sparklines & Market Detail
