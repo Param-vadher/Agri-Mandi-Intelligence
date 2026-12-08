@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.bootstrap import ensure_database_initialized
 from app.config import Settings
-from app.models.auth import Role
+from app.core.security import verify_password
+from app.models.auth import Role, User
 from app.models.market import Commodity, CommodityCategory, Mandi, MarketDistance, State, TransportRate
 from app.models.operations import DataSource, ForecastMetricRecord, IngestionBatch
 
@@ -79,3 +80,23 @@ def test_settings_normalizes_postgres_url_and_render_origin(monkeypatch):
     cfg = Settings(DATABASE_URL="postgres://user:pass@localhost:5432/agrimandi")
     assert cfg.DATABASE_URL == "postgresql://user:pass@localhost:5432/agrimandi"
     assert "https://agrimandi-app.onrender.com" in cfg.allowed_origins_list
+
+
+def test_bootstrap_admin_from_env_idempotent(tmp_path: Path, monkeypatch):
+    db_file = tmp_path / "admin_boot.db"
+    temp_engine = create_engine(f"sqlite:///{db_file.as_posix()}", future=True)
+    try:
+        monkeypatch.setenv("ADMIN_USERNAME", "cloud_admin")
+        monkeypatch.setenv("ADMIN_EMAIL", "admin@agrimandi.example")
+        monkeypatch.setenv("ADMIN_PASSWORD", "CloudAdmin@2026")
+        ensure_database_initialized(bind_engine=temp_engine)
+        ensure_database_initialized(bind_engine=temp_engine)
+
+        SessionTmp = sessionmaker(bind=temp_engine, class_=Session)
+        with SessionTmp() as db:
+            users = db.query(User).filter(User.username == "cloud_admin").all()
+            assert len(users) == 1
+            assert users[0].has_role("admin")
+            assert verify_password("CloudAdmin@2026", users[0].password_hash)
+    finally:
+        temp_engine.dispose()

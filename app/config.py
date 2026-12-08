@@ -76,6 +76,12 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     SMTP_USE_TLS: bool = True
 
+    # Optional Administrator Bootstrap (for cloud hosts without interactive Shell)
+    ADMIN_USERNAME: str = ""
+    ADMIN_EMAIL: str = ""
+    ADMIN_PASSWORD: str = ""
+    ADMIN_FULL_NAME: str = "System Administrator"
+
     # Project-defined analytical thresholds (configurable, not official standards)
     ARBITRAGE_THRESHOLD_PCT: float = 12.0
     VOLATILITY_LOW_PCT: float = 5.0

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -14,9 +15,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import BASE_DIR, get_settings
 from app.core.logger import get_logger
+from app.core.security import hash_password, validate_password_strength
 from app.database import Base, SessionLocal, engine
 import app.models  # noqa: F401
-from app.models.auth import Role
+from app.models.auth import Role, User, UserRole
+from app.models.workspace import Watchlist
 from app.models.market import (
     Commodity,
     CommodityAlias,
@@ -461,6 +464,54 @@ def seed_demo_operational_metadata(db: Session, parquet_record_count: int) -> No
     db.commit()
 
 
+def bootstrap_admin_from_env(db: Session) -> None:
+    """Create initial administrator from environment variables if explicitly configured."""
+    settings = get_settings()
+    username = (os.environ.get("ADMIN_USERNAME") or settings.ADMIN_USERNAME).strip()
+    email = (os.environ.get("ADMIN_EMAIL") or settings.ADMIN_EMAIL).strip().lower()
+    password = os.environ.get("ADMIN_PASSWORD") or settings.ADMIN_PASSWORD
+    full_name = (os.environ.get("ADMIN_FULL_NAME") or settings.ADMIN_FULL_NAME or "System Administrator").strip()
+
+    if not (username and email and password):
+        return
+    if "@" not in email:
+        logger.warning("Skipping ADMIN_* bootstrap: ADMIN_EMAIL is not a valid email address.")
+        return
+
+    ok, msg = validate_password_strength(password, settings.PASSWORD_MIN_LENGTH)
+    if not ok:
+        logger.warning("Skipping ADMIN_* bootstrap: ADMIN_PASSWORD does not meet strength policy (%s).", msg)
+        return
+
+    admin_role = db.query(Role).filter(Role.name == "admin").first()
+    if not admin_role:
+        return
+
+    existing = db.query(User).filter((User.username == username) | (User.email == email)).first()
+    if existing:
+        has_admin = db.query(UserRole).filter(UserRole.user_id == existing.id, UserRole.role_id == admin_role.id).first()
+        if not has_admin:
+            db.add(UserRole(user_id=existing.id, role_id=admin_role.id))
+            db.commit()
+            logger.info("Granted admin role to existing user '%s' via ADMIN_* configuration.", existing.username)
+        return
+
+    user = User(
+        username=username,
+        email=email,
+        full_name=full_name,
+        password_hash=hash_password(password),
+        is_active=True,
+        is_verified=True,
+    )
+    db.add(user)
+    db.flush()
+    db.add(UserRole(user_id=user.id, role_id=admin_role.id))
+    db.add(Watchlist(user_id=user.id, name="Administrator Watchlist"))
+    db.commit()
+    logger.info("Bootstrapped administrator user '%s' from environment configuration.", username)
+
+
 def ensure_database_initialized(bind_engine=None) -> None:
     """Create missing schema tables and seed reference/demo records idempotently on startup."""
     settings = get_settings()
@@ -478,6 +529,7 @@ def ensure_database_initialized(bind_engine=None) -> None:
         db = SessionFactory()
         try:
             seed_baseline_reference_tables(db)
+            bootstrap_admin_from_env(db)
             needs_market_seed = (
                 db.query(CommodityCategory).count() == 0
                 or db.query(Commodity).count() == 0
