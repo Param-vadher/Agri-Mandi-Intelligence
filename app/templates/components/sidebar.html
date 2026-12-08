@@ -1,98 +1,164 @@
+{% set markets_pages = ['prices', 'commodities', 'markets', 'map'] %}
+{% set analytics_pages = ['compare', 'transport', 'arbitrage', 'matrix', 'volatility', 'arrivals', 'seasonality', 'forecast', 'recommendations'] %}
+{% set workspace_pages = ['watchlist', 'alerts', 'reports'] %}
+{% set account_pages = ['profile', 'settings', 'admin'] %}
+
 <aside class="am-sidebar" aria-label="Primary Sidebar Navigation">
   <div class="am-sidebar-brand">
     <a href="/dashboard" class="d-flex align-items-center gap-2 text-decoration-none">
       <img src="/static/images/branding/logo-sidebar.svg" alt="AgriMandi Intelligence" height="34" class="am-brand-full" />
       <img src="/static/images/branding/logo-compact.svg" alt="AgriMandi" height="34" class="am-brand-compact d-none" />
     </a>
+    <button id="mobileSidebarCloseBtn" type="button" class="btn btn-sm text-light border-0 d-lg-none p-1" aria-label="Close navigation menu">
+      <i class="bi bi-x-lg fs-5"></i>
+    </button>
+  </div>
+
+  <!-- Quick search & language controls for mobile/tablet drawer -->
+  <div class="am-sidebar-mobile-tools d-lg-none px-3 pt-3 pb-2 border-bottom border-secondary border-opacity-25">
+    <div class="position-relative mb-2">
+      <i class="bi bi-search position-absolute top-50 translate-middle-y text-secondary" style="left:0.75rem; font-size:0.85rem;"></i>
+      <input id="mobileSearchInput" type="search" class="form-control form-control-sm bg-dark text-light border-secondary ps-4" placeholder="{{ t['common']['search_placeholder'] }}" aria-label="Mobile Search" />
+    </div>
+    <div class="d-flex align-items-center justify-content-between gap-2">
+      <span class="small text-secondary"><i class="bi bi-translate me-1"></i>Language</span>
+      <select id="mobileLanguageSelect" class="form-select form-select-sm bg-dark text-light border-secondary w-auto" aria-label="Mobile Language">
+        <option value="en" {% if lang == 'en' %}selected{% endif %}>English</option>
+        <option value="hi" {% if lang == 'hi' %}selected{% endif %}>हिन्दी</option>
+        <option value="gu" {% if lang == 'gu' %}selected{% endif %}>ગુજરાતી</option>
+      </select>
+    </div>
   </div>
 
   <div class="am-sidebar-scroll">
-    <div class="am-sidebar-section">Market Overview</div>
     <a href="/dashboard" class="am-sidebar-link {% if active_page == 'dashboard' %}active{% endif %}">
       <i class="bi bi-grid-1x2-fill"></i><span class="am-sidebar-label">{{ t['nav']['dashboard'] }}</span>
     </a>
-    <a href="/prices" class="am-sidebar-link {% if active_page == 'prices' %}active{% endif %}">
-      <i class="bi bi-table"></i><span class="am-sidebar-label">{{ t['nav']['prices'] }}</span>
-    </a>
-    <a href="/commodities" class="am-sidebar-link {% if active_page == 'commodities' %}active{% endif %}">
-      <i class="bi bi-basket2-fill"></i><span class="am-sidebar-label">{{ t['nav']['commodities'] }}</span>
-    </a>
-    <a href="/markets" class="am-sidebar-link {% if active_page == 'markets' %}active{% endif %}">
-      <i class="bi bi-shop"></i><span class="am-sidebar-label">{{ t['nav']['markets'] }}</span>
-    </a>
 
-    <div class="am-sidebar-section">Market Intelligence</div>
-    <a href="/compare" class="am-sidebar-link {% if active_page == 'compare' %}active{% endif %}">
-      <i class="bi bi-columns-gap"></i><span class="am-sidebar-label">{{ t['nav']['compare'] }}</span>
-    </a>
-    <a href="/transport" class="am-sidebar-link {% if active_page == 'transport' %}active{% endif %}">
-      <i class="bi bi-truck"></i><span class="am-sidebar-label">{{ t['nav']['transport'] }}</span>
-    </a>
-    <a href="/arbitrage" class="am-sidebar-link {% if active_page == 'arbitrage' %}active{% endif %}">
-      <i class="bi bi-arrow-left-right"></i><span class="am-sidebar-label">{{ t['nav']['arbitrage'] }}</span>
-    </a>
-    {% if user and (user.has_role('trader') or user.has_role('admin')) %}
-    <a href="/arbitrage-matrix" class="am-sidebar-link {% if active_page == 'matrix' %}active{% endif %}">
-      <i class="bi bi-grid-3x3-gap-fill"></i><span class="am-sidebar-label">{{ t['nav']['matrix'] }}</span>
-    </a>
-    {% endif %}
-    <a href="/volatility" class="am-sidebar-link {% if active_page == 'volatility' %}active{% endif %}">
-      <i class="bi bi-activity"></i><span class="am-sidebar-label">{{ t['nav']['volatility'] }}</span>
-    </a>
-    <a href="/arrivals" class="am-sidebar-link {% if active_page == 'arrivals' %}active{% endif %}">
-      <i class="bi bi-box-seam"></i><span class="am-sidebar-label">{{ t['nav']['arrivals'] }}</span>
-    </a>
-    <a href="/seasonality" class="am-sidebar-link {% if active_page == 'seasonality' %}active{% endif %}">
-      <i class="bi bi-calendar3"></i><span class="am-sidebar-label">{{ t['nav']['seasonality'] }}</span>
-    </a>
-    <a href="/forecast" class="am-sidebar-link {% if active_page == 'forecast' %}active{% endif %}">
-      <i class="bi bi-graph-up-arrow"></i><span class="am-sidebar-label">{{ t['nav']['forecast'] }}</span>
-    </a>
-    <a href="/recommendations" class="am-sidebar-link {% if active_page == 'recommendations' %}active{% endif %}">
-      <i class="bi bi-compass"></i><span class="am-sidebar-label">{{ t['nav']['recommendations'] }}</span>
-    </a>
-    <a href="/map" class="am-sidebar-link {% if active_page == 'map' %}active{% endif %}">
-      <i class="bi bi-geo-alt-fill"></i><span class="am-sidebar-label">{{ t['nav']['map'] }}</span>
-    </a>
+    <!-- Dropdown 1: Markets & Prices -->
+    <div class="am-nav-group {% if active_page in markets_pages %}has-active is-open{% endif %}" data-nav-group="markets">
+      <button type="button" class="am-nav-group-toggle" aria-expanded="{{ 'true' if active_page in markets_pages else 'false' }}">
+        <span class="am-nav-group-title">
+          <i class="bi bi-shop-window"></i>
+          <span class="am-sidebar-label">Markets &amp; Prices</span>
+        </span>
+        <i class="bi bi-chevron-down am-nav-chevron am-sidebar-label"></i>
+      </button>
+      <div class="am-nav-submenu">
+        <div class="am-nav-submenu-inner">
+          <a href="/prices" class="am-sidebar-link am-sub-link {% if active_page == 'prices' %}active{% endif %}">
+            <i class="bi bi-table"></i><span class="am-sidebar-label">{{ t['nav']['prices'] }}</span>
+          </a>
+          <a href="/commodities" class="am-sidebar-link am-sub-link {% if active_page == 'commodities' %}active{% endif %}">
+            <i class="bi bi-basket2-fill"></i><span class="am-sidebar-label">{{ t['nav']['commodities'] }}</span>
+          </a>
+          <a href="/markets" class="am-sidebar-link am-sub-link {% if active_page == 'markets' %}active{% endif %}">
+            <i class="bi bi-shop"></i><span class="am-sidebar-label">{{ t['nav']['markets'] }}</span>
+          </a>
+          <a href="/map" class="am-sidebar-link am-sub-link {% if active_page == 'map' %}active{% endif %}">
+            <i class="bi bi-geo-alt-fill"></i><span class="am-sidebar-label">{{ t['nav']['map'] }}</span>
+          </a>
+        </div>
+      </div>
+    </div>
 
-    <div class="am-sidebar-section">Personal Workspace</div>
-    <a href="/watchlist" class="am-sidebar-link {% if active_page == 'watchlist' %}active{% endif %}">
-      <i class="bi bi-bookmark-star-fill"></i><span class="am-sidebar-label">{{ t['nav']['watchlist'] }}</span>
-    </a>
-    <a href="/alerts" class="am-sidebar-link {% if active_page == 'alerts' %}active{% endif %}">
-      <i class="bi bi-bell-fill"></i><span class="am-sidebar-label">{{ t['nav']['alerts'] }}</span>
-    </a>
-    <a href="/reports" class="am-sidebar-link {% if active_page == 'reports' %}active{% endif %}">
-      <i class="bi bi-file-earmark-bar-graph"></i><span class="am-sidebar-label">{{ t['nav']['reports'] }}</span>
-    </a>
+    <!-- Dropdown 2: Arbitrage & Insights -->
+    <div class="am-nav-group {% if active_page in analytics_pages %}has-active is-open{% endif %}" data-nav-group="analytics">
+      <button type="button" class="am-nav-group-toggle" aria-expanded="{{ 'true' if active_page in analytics_pages else 'false' }}">
+        <span class="am-nav-group-title">
+          <i class="bi bi-graph-up-arrow"></i>
+          <span class="am-sidebar-label">Arbitrage &amp; Insights</span>
+        </span>
+        <i class="bi bi-chevron-down am-nav-chevron am-sidebar-label"></i>
+      </button>
+      <div class="am-nav-submenu">
+        <div class="am-nav-submenu-inner">
+          <a href="/arbitrage" class="am-sidebar-link am-sub-link {% if active_page == 'arbitrage' %}active{% endif %}">
+            <i class="bi bi-arrow-left-right"></i><span class="am-sidebar-label">{{ t['nav']['arbitrage'] }}</span>
+          </a>
+          <a href="/transport" class="am-sidebar-link am-sub-link {% if active_page == 'transport' %}active{% endif %}">
+            <i class="bi bi-truck"></i><span class="am-sidebar-label">{{ t['nav']['transport'] }}</span>
+          </a>
+          {% if user and (user.has_role('trader') or user.has_role('admin')) %}
+          <a href="/arbitrage-matrix" class="am-sidebar-link am-sub-link {% if active_page == 'matrix' %}active{% endif %}">
+            <i class="bi bi-grid-3x3-gap-fill"></i><span class="am-sidebar-label">{{ t['nav']['matrix'] }}</span>
+          </a>
+          {% endif %}
+          <a href="/compare" class="am-sidebar-link am-sub-link {% if active_page == 'compare' %}active{% endif %}">
+            <i class="bi bi-columns-gap"></i><span class="am-sidebar-label">{{ t['nav']['compare'] }}</span>
+          </a>
+          <a href="/forecast" class="am-sidebar-link am-sub-link {% if active_page == 'forecast' %}active{% endif %}">
+            <i class="bi bi-graph-up-arrow"></i><span class="am-sidebar-label">{{ t['nav']['forecast'] }}</span>
+          </a>
+          <a href="/recommendations" class="am-sidebar-link am-sub-link {% if active_page == 'recommendations' %}active{% endif %}">
+            <i class="bi bi-compass"></i><span class="am-sidebar-label">{{ t['nav']['recommendations'] }}</span>
+          </a>
+          <a href="/volatility" class="am-sidebar-link am-sub-link {% if active_page == 'volatility' %}active{% endif %}">
+            <i class="bi bi-activity"></i><span class="am-sidebar-label">{{ t['nav']['volatility'] }}</span>
+          </a>
+          <a href="/arrivals" class="am-sidebar-link am-sub-link {% if active_page == 'arrivals' %}active{% endif %}">
+            <i class="bi bi-box-seam"></i><span class="am-sidebar-label">{{ t['nav']['arrivals'] }}</span>
+          </a>
+          <a href="/seasonality" class="am-sidebar-link am-sub-link {% if active_page == 'seasonality' %}active{% endif %}">
+            <i class="bi bi-calendar3"></i><span class="am-sidebar-label">{{ t['nav']['seasonality'] }}</span>
+          </a>
+        </div>
+      </div>
+    </div>
 
-    <div class="am-sidebar-section">Project Analytics</div>
-    <a href="/evaluation" class="am-sidebar-link {% if active_page == 'evaluation' %}active{% endif %}">
-      <i class="bi bi-award-fill"></i><span class="am-sidebar-label">{{ t['nav']['evaluation'] }}</span>
-    </a>
-    <a href="/data-sources" class="am-sidebar-link {% if active_page == 'sources' %}active{% endif %}">
-      <i class="bi bi-database-fill-check"></i><span class="am-sidebar-label">{{ t['nav']['sources'] }}</span>
-    </a>
-    <a href="/data-quality" class="am-sidebar-link {% if active_page == 'quality' %}active{% endif %}">
-      <i class="bi bi-shield-check"></i><span class="am-sidebar-label">{{ t['nav']['quality'] }}</span>
-    </a>
-    <a href="/methodology" class="am-sidebar-link {% if active_page == 'methodology' %}active{% endif %}">
-      <i class="bi bi-journal-code"></i><span class="am-sidebar-label">{{ t['nav']['methodology'] }}</span>
-    </a>
+    <!-- Dropdown 3: Personal Workspace -->
+    <div class="am-nav-group {% if active_page in workspace_pages %}has-active is-open{% endif %}" data-nav-group="workspace">
+      <button type="button" class="am-nav-group-toggle" aria-expanded="{{ 'true' if active_page in workspace_pages else 'false' }}">
+        <span class="am-nav-group-title">
+          <i class="bi bi-bookmark-star-fill"></i>
+          <span class="am-sidebar-label">My Workspace</span>
+        </span>
+        <i class="bi bi-chevron-down am-nav-chevron am-sidebar-label"></i>
+      </button>
+      <div class="am-nav-submenu">
+        <div class="am-nav-submenu-inner">
+          <a href="/watchlist" class="am-sidebar-link am-sub-link {% if active_page == 'watchlist' %}active{% endif %}">
+            <i class="bi bi-bookmark-star-fill"></i><span class="am-sidebar-label">{{ t['nav']['watchlist'] }}</span>
+          </a>
+          <a href="/alerts" class="am-sidebar-link am-sub-link {% if active_page == 'alerts' %}active{% endif %}">
+            <i class="bi bi-bell-fill"></i><span class="am-sidebar-label">{{ t['nav']['alerts'] }}</span>
+          </a>
+          <a href="/reports" class="am-sidebar-link am-sub-link {% if active_page == 'reports' %}active{% endif %}">
+            <i class="bi bi-file-earmark-bar-graph"></i><span class="am-sidebar-label">{{ t['nav']['reports'] }}</span>
+          </a>
+        </div>
+      </div>
+    </div>
 
-    <div class="am-sidebar-section">System</div>
-    <a href="/profile" class="am-sidebar-link {% if active_page == 'profile' %}active{% endif %}">
-      <i class="bi bi-person-circle"></i><span class="am-sidebar-label">{{ t['nav']['profile'] }}</span>
-    </a>
-    <a href="/settings" class="am-sidebar-link {% if active_page == 'settings' %}active{% endif %}">
-      <i class="bi bi-sliders"></i><span class="am-sidebar-label">{{ t['nav']['settings'] }}</span>
-    </a>
-    {% if user and user.has_role('admin') %}
-    <a href="/admin" class="am-sidebar-link {% if active_page == 'admin' %}active{% endif %}">
-      <i class="bi bi-shield-lock-fill"></i><span class="am-sidebar-label">{{ t['nav']['admin'] }}</span>
-    </a>
-    {% endif %}
-    <a href="#" data-logout-btn class="am-sidebar-link text-danger">
+    <!-- Dropdown 4: Account & System -->
+    <div class="am-nav-group {% if active_page in account_pages %}has-active is-open{% endif %}" data-nav-group="account">
+      <button type="button" class="am-nav-group-toggle" aria-expanded="{{ 'true' if active_page in account_pages else 'false' }}">
+        <span class="am-nav-group-title">
+          <i class="bi bi-person-gear"></i>
+          <span class="am-sidebar-label">Account</span>
+        </span>
+        <i class="bi bi-chevron-down am-nav-chevron am-sidebar-label"></i>
+      </button>
+      <div class="am-nav-submenu">
+        <div class="am-nav-submenu-inner">
+          <a href="/profile" class="am-sidebar-link am-sub-link {% if active_page == 'profile' %}active{% endif %}">
+            <i class="bi bi-person-circle"></i><span class="am-sidebar-label">{{ t['nav']['profile'] }}</span>
+          </a>
+          <a href="/settings" class="am-sidebar-link am-sub-link {% if active_page == 'settings' %}active{% endif %}">
+            <i class="bi bi-sliders"></i><span class="am-sidebar-label">{{ t['nav']['settings'] }}</span>
+          </a>
+          {% if user and user.has_role('admin') %}
+          <a href="/admin" class="am-sidebar-link am-sub-link {% if active_page == 'admin' %}active{% endif %}">
+            <i class="bi bi-shield-lock-fill"></i><span class="am-sidebar-label">{{ t['nav']['admin'] }}</span>
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="am-sidebar-footer">
+    <a href="#" data-logout-btn class="am-sidebar-link text-danger mb-0">
       <i class="bi bi-box-arrow-right"></i><span class="am-sidebar-label">{{ t['nav']['logout'] }}</span>
     </a>
   </div>

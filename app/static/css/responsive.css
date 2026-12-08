@@ -1,4 +1,4 @@
-/* Responsive Breakpoints: 360px, 390px, 768px, 1024px, 1440px, 1920px */
+/* Responsive Breakpoints: Phones (360px, 390px), Tablets (768px, 1024px), Desktops (1440px, 1920px) */
 @media (max-width: 1199.98px) {
   .am-topbar {
     padding: 0 1rem;
@@ -23,7 +23,38 @@
 
   .am-sidebar {
     transform: translateX(-100%);
-    width: var(--am-sidebar-width);
+    width: min(85vw, 300px) !important;
+  }
+  body.sidebar-collapsed .am-sidebar .am-sidebar-label {
+    display: inline-block !important;
+  }
+  body.sidebar-collapsed .am-sidebar .am-brand-full {
+    display: inline-block !important;
+  }
+  body.sidebar-collapsed .am-sidebar .am-brand-compact {
+    display: none !important;
+  }
+  body.sidebar-collapsed .am-sidebar .am-sidebar-brand {
+    justify-content: space-between;
+    padding: 0 1rem;
+  }
+  body.sidebar-collapsed .am-sidebar .am-sidebar-link,
+  body.sidebar-collapsed .am-sidebar .am-nav-group-toggle {
+    justify-content: space-between;
+    padding: 0.66rem 0.85rem;
+  }
+  body.sidebar-collapsed .am-sidebar .am-sidebar-link {
+    justify-content: flex-start;
+  }
+  body.sidebar-collapsed .am-sidebar .am-nav-submenu {
+    display: grid !important;
+  }
+  .am-nav-group-toggle,
+  .am-sidebar-link {
+    min-height: 44px;
+  }
+  body.sidebar-mobile-open {
+    overflow: hidden;
   }
   body.sidebar-mobile-open .am-sidebar {
     transform: translateX(0);
@@ -38,23 +69,64 @@
   .am-search-box {
     display: none;
   }
+  .am-content {
+    padding: 1.15rem 1rem 2rem;
+  }
+  .am-chart-box {
+    min-height: 290px !important;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .am-topbar {
+    height: 60px;
+    padding: 0 0.75rem;
+    gap: 0.45rem;
+  }
+  .am-topbar .btn-sm {
+    min-width: 38px;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .am-card {
+    padding: 1rem;
+    border-radius: var(--am-radius-md);
+  }
+  .table-responsive {
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 @media (max-width: 575.98px) {
   .am-topbar {
-    padding: 0 0.85rem;
-    gap: 0.5rem;
+    padding: 0 0.65rem;
+    gap: 0.35rem;
   }
   .am-content {
-    padding: 1rem 0.85rem 2rem;
+    padding: 0.9rem 0.7rem 1.75rem;
+  }
+  .am-kpi-card {
+    padding: 0.85rem;
   }
   .am-kpi-value {
-    font-size: 1.3rem;
+    font-size: 1.22rem;
+  }
+  .am-kpi-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 1rem;
+    border-radius: 10px;
   }
   .am-chart-box {
-    min-height: 270px;
+    min-height: 255px !important;
   }
   .am-mode-pill .am-hide-xs {
     display: none;
+  }
+  .am-disclaimer-bar {
+    font-size: 0.78rem;
+    padding: 0.6rem 0.75rem;
   }
 }

@@ -6,11 +6,11 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
   <div>
     <h4 class="fw-bold mb-1">Market Intelligence Dashboard</h4>
-    <p class="small text-muted-am mb-0">Live analytics computed directly from stored historical Parquet &amp; SQLite records.</p>
+    <p class="small text-muted-am mb-0">Wholesale mandi prices, transport-adjusted arbitrage spreads &amp; price forecasts.</p>
   </div>
-  <div class="d-flex align-items-center gap-2">
-    <label for="dashCommoditySelect" class="small fw-semibold text-muted-am">Focus Commodity:</label>
-    <select id="dashCommoditySelect" class="form-select form-select-sm" style="min-width:160px;">
+  <div class="d-flex align-items-center gap-2 w-100 w-sm-auto justify-content-sm-end">
+    <label for="dashCommoditySelect" class="small fw-semibold text-muted-am text-nowrap">Focus Crop:</label>
+    <select id="dashCommoditySelect" class="form-select form-select-sm" style="min-width:155px; max-width:220px;">
       {% for c in commodities %}
       <option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>
       {% endfor %}
@@ -25,11 +25,11 @@
   <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Total Commodities", "kpiCommodities", "bi-basket2-fill", "Tracked crops") }}</div>
   <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Total Mandis", "kpiMandis", "bi-shop", "APMC identities") }}</div>
   <div class="col-6 col-md-4 col-xl-3">{{ stat_card("States Covered", "kpiStates", "bi-map-fill", "Regional coverage") }}</div>
-  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Historical Records", "kpiRecords", "bi-database-fill", "Parquet partitions") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Historical Records", "kpiRecords", "bi-database-fill", "Market price entries") }}</div>
   <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Latest Reporting Date", "kpiLatestDate", "bi-calendar-check", "Most recent entry") }}</div>
   <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Positive Arbitrage", "kpiPosArb", "bi-arrow-left-right", "Net margin > 0%") }}</div>
-  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Opportunities > 12%", "kpiAbove12", "bi-lightning-charge-fill", "Academic threshold") }}</div>
-  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Collection Success", "kpiSuccessRate", "bi-check2-circle", "Validated ingestion") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Strong Margins (>12%)", "kpiAbove12", "bi-lightning-charge-fill", "High-spread routes") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Data Reliability", "kpiSuccessRate", "bi-check2-circle", "Validated price records") }}</div>
 </div>
 
 <!-- Row 1: Trend Line + Category Donut -->
@@ -73,8 +73,25 @@
   </div>
   <div class="col-lg-4">
     <div class="am-card h-100">
-      <h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Data Ingestion History</h6>
-      <div id="ingestionList" class="d-grid gap-2 small"></div>
+      <h6 class="fw-bold mb-3"><i class="bi bi-compass text-primary me-2"></i>Quick Market Tools</h6>
+      <div class="d-grid gap-2 small">
+        <a href="/arbitrage" class="d-flex justify-content-between align-items-center p-2 rounded border text-body">
+          <span><i class="bi bi-arrow-left-right text-success me-2"></i>Check Net Arbitrage</span>
+          <i class="bi bi-chevron-right text-muted-am"></i>
+        </a>
+        <a href="/transport" class="d-flex justify-content-between align-items-center p-2 rounded border text-body">
+          <span><i class="bi bi-truck text-primary me-2"></i>Estimate Transport Cost</span>
+          <i class="bi bi-chevron-right text-muted-am"></i>
+        </a>
+        <a href="/forecast" class="d-flex justify-content-between align-items-center p-2 rounded border text-body">
+          <span><i class="bi bi-graph-up-arrow text-warning me-2"></i>View 7-Day Price Forecast</span>
+          <i class="bi bi-chevron-right text-muted-am"></i>
+        </a>
+        <a href="/map" class="d-flex justify-content-between align-items-center p-2 rounded border text-body">
+          <span><i class="bi bi-geo-alt-fill text-info me-2"></i>Explore Mandi Geo-Map</span>
+          <i class="bi bi-chevron-right text-muted-am"></i>
+        </a>
+      </div>
     </div>
   </div>
 </div>
@@ -201,11 +218,14 @@ async function loadDashboard() {
         <span class="am-badge-soft am-badge-danger">${g.change_pct}%</span>
       </div>`).join("");
 
-    document.getElementById("ingestionList").innerHTML = (data.ingestion_history || []).map((b) => `
+    const ingEl = document.getElementById("ingestionList");
+    if (ingEl) {
+      ingEl.innerHTML = (data.ingestion_history || []).map((b) => `
       <div class="p-2 rounded border">
         <div class="d-flex justify-content-between"><strong>${esc(b.source_name)}</strong><span class="text-success fw-semibold">${b.valid_count} rows</span></div>
         <div class="text-muted-am">${b.throughput_rec_per_sec} rec/s · ${esc(b.batch_id)}</div>
       </div>`).join("");
+    }
 
     document.getElementById("recentPricesBody").innerHTML = (data.recent_prices || []).map((r) => `
       <tr>

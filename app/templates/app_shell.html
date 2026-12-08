@@ -13,9 +13,9 @@
     <main class="am-content am-fade-in">
       {% block content %}{% endblock %}
     </main>
-    <footer class="px-4 py-3 border-top small text-muted-am d-flex flex-wrap justify-content-between gap-2">
+    <footer class="px-3 px-md-4 py-3 border-top small text-muted-am d-flex flex-column flex-md-row align-items-center justify-content-between gap-2 text-center text-md-start">
       <span>&copy; 2026 AgriMandi Intelligence — Smarter Markets. Better Decisions.</span>
-      <span>Data Mode: <strong>{{ 'Synthetic Demo (seed=42)' if demo_mode else 'Live APMC' }}</strong> | Last Sync: {{ last_sync or 'Seeded' }}</span>
+      <span>Mode: <strong>{{ 'Demo Market Data' if demo_mode else 'Live APMC' }}</strong> · Updated {{ last_sync or 'Recently' }}</span>
     </footer>
   </div>
 </div>

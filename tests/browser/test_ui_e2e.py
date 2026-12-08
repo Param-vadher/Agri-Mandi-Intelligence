@@ -110,16 +110,29 @@ def test_browser_full_user_and_admin_flows(live_server_url):
             assert page.locator("#kpiCommodities").inner_text() != "—"
             page.screenshot(path=str(SCREENSHOT_DIR / "03_dashboard.png"), full_page=False)
 
-            # Sidebar Collapse & Hover-Expand / Auto-Minimize Check
+            # Sidebar Collapse, Hover-Expand, Hover Dropdown & Hidden Tech Links Check
+            sidebar_hrefs = page.locator(".am-sidebar a[href]").evaluate_all("els => els.map(e => e.getAttribute('href'))")
+            for hidden_href in ("/data-sources", "/data-quality", "/evaluation", "/methodology"):
+                assert hidden_href not in sidebar_hrefs
+
             page.click("#sidebarToggleBtn")
             assert "sidebar-collapsed" in (page.locator("body").get_attribute("class") or "")
-            page.locator(".am-sidebar").hover(position={"x": 30, "y": 150})
+            page.locator(".am-sidebar").hover(position={"x": 30, "y": 120})
             page.wait_for_timeout(300)
             assert "sidebar-hover-expanded" in (page.locator("body").get_attribute("class") or "")
             assert page.locator(".am-sidebar").bounding_box()["width"] >= 240
+
+            # Hover dropdown opens Markets & Prices submenu cleanly
+            page.locator('[data-nav-group="markets"] .am-nav-group-toggle').hover()
+            page.wait_for_timeout(300)
+            assert "is-hover-open" in (page.locator('[data-nav-group="markets"]').get_attribute("class") or "")
+            assert page.locator('.am-sidebar a[href="/prices"]').is_visible()
+
+            # Removing cursor minimizes sidebar & closes hover dropdown
             page.mouse.move(600, 300)
             page.wait_for_timeout(300)
             assert "sidebar-hover-expanded" not in (page.locator("body").get_attribute("class") or "")
+            assert "is-hover-open" not in (page.locator('[data-nav-group="markets"]').get_attribute("class") or "")
             assert "sidebar-collapsed" in (page.locator("body").get_attribute("class") or "")
             assert page.locator(".am-sidebar").bounding_box()["width"] <= 90
             page.click("#sidebarToggleBtn")
@@ -195,13 +208,27 @@ def test_browser_full_user_and_admin_flows(live_server_url):
             page.wait_for_timeout(300)
             assert page.locator("#admCommBody tr").count() >= 20
 
-            # 8. Responsive Viewport Checks (360, 390, 768, 1024, 1440, 1920)
+            # 8. Responsive Viewport Checks (360, 390, 768, 1024, 1440, 1920) & Mobile Drawer Interaction
             for w, h in [(360, 780), (390, 844), (768, 1024), (1024, 768), (1440, 900), (1920, 1080)]:
                 page.set_viewport_size({"width": w, "height": h})
                 page.goto(f"{live_server_url}/dashboard", wait_until="networkidle")
                 page.wait_for_timeout(400)
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 4")
                 assert not overflow, f"Horizontal overflow detected at {w}x{h}"
+
+            # Verify phone drawer toggle + dropdown accordion at 360x780
+            page.set_viewport_size({"width": 360, "height": 780})
+            page.goto(f"{live_server_url}/dashboard", wait_until="networkidle")
+            page.wait_for_timeout(300)
+            page.click("#sidebarToggleBtn")
+            page.wait_for_timeout(300)
+            assert "sidebar-mobile-open" in (page.locator("body").get_attribute("class") or "")
+            page.click('[data-nav-group="markets"] .am-nav-group-toggle')
+            page.wait_for_timeout(300)
+            assert page.locator('.am-sidebar a[href="/prices"]').is_visible()
+            page.click("#mobileSidebarCloseBtn")
+            page.wait_for_timeout(300)
+            assert "sidebar-mobile-open" not in (page.locator("body").get_attribute("class") or "")
 
             assert len(console_errors) == 0, f"Uncaught JS errors: {console_errors}"
             browser.close()

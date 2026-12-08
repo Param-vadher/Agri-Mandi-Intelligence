@@ -11,7 +11,14 @@ document.addEventListener("DOMContentLoaded", () => {
   // Sidebar hover-expand / auto-minimize (desktop) & toggle button / offcanvas drawer (mobile)
   const sidebarEl = document.querySelector(".am-sidebar");
   const sidebarToggle = document.getElementById("sidebarToggleBtn");
+  const mobileCloseBtn = document.getElementById("mobileSidebarCloseBtn");
+  const mobileBackdrop = document.getElementById("mobileSidebarBackdrop");
+  const navGroups = document.querySelectorAll(".am-nav-group");
   let sidebarPinnedOpen = localStorage.getItem("agrimandi_sidebar_pinned") === "true";
+
+  const closeMobileSidebar = () => {
+    document.body.classList.remove("sidebar-mobile-open");
+  };
 
   const savedCollapsed = localStorage.getItem("agrimandi_sidebar_collapsed") === "true";
   if (savedCollapsed && !sidebarPinnedOpen && window.innerWidth >= 992) {
@@ -27,6 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
     sidebarEl.addEventListener("mouseleave", () => {
       if (window.innerWidth >= 992) {
         document.body.classList.remove("sidebar-hover-expanded");
+        navGroups.forEach((grp) => grp.classList.remove("is-hover-open"));
         if (!sidebarPinnedOpen && !document.body.classList.contains("sidebar-collapsed")) {
           document.body.classList.add("sidebar-collapsed");
           localStorage.setItem("agrimandi_sidebar_collapsed", "true");
@@ -35,6 +43,36 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
+
+  // Sidebar dropdown groups: hover-to-open on desktop, tap/click accordion on all devices
+  navGroups.forEach((group) => {
+    const toggleBtn = group.querySelector(".am-nav-group-toggle");
+    group.addEventListener("mouseenter", () => {
+      if (window.innerWidth >= 992) {
+        navGroups.forEach((other) => {
+          if (other !== group) other.classList.remove("is-hover-open");
+        });
+        group.classList.add("is-hover-open");
+      }
+    });
+    group.addEventListener("mouseleave", () => {
+      if (window.innerWidth >= 992) {
+        group.classList.remove("is-hover-open");
+      }
+    });
+    toggleBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      const willOpen = !group.classList.contains("is-open");
+      navGroups.forEach((other) => {
+        if (other !== group) {
+          other.classList.remove("is-open");
+          other.querySelector(".am-nav-group-toggle")?.setAttribute("aria-expanded", "false");
+        }
+      });
+      group.classList.toggle("is-open", willOpen);
+      toggleBtn.setAttribute("aria-expanded", String(willOpen));
+    });
+  });
 
   if (sidebarToggle) {
     sidebarToggle.addEventListener("click", () => {
@@ -51,32 +89,35 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  const mobileBackdrop = document.getElementById("mobileSidebarBackdrop");
-  if (mobileBackdrop) {
-    mobileBackdrop.addEventListener("click", () => {
-      document.body.classList.remove("sidebar-mobile-open");
-    });
-  }
+  mobileCloseBtn?.addEventListener("click", closeMobileSidebar);
+  mobileBackdrop?.addEventListener("click", closeMobileSidebar);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeMobileSidebar();
+  });
 
-  // Global search box
-  const globalSearch = document.getElementById("globalSearchInput");
-  if (globalSearch) {
-    globalSearch.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && globalSearch.value.trim()) {
-        window.location.href = `/prices?search=${encodeURIComponent(globalSearch.value.trim())}`;
+  // Global search box (desktop + mobile drawer)
+  const bindSearchInput = (el) => {
+    if (!el) return;
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && el.value.trim()) {
+        window.location.href = `/prices?search=${encodeURIComponent(el.value.trim())}`;
       }
     });
-  }
+  };
+  bindSearchInput(document.getElementById("globalSearchInput"));
+  bindSearchInput(document.getElementById("mobileSearchInput"));
 
-  // Language switcher
-  const langSelect = document.getElementById("topbarLanguageSelect");
-  if (langSelect) {
-    langSelect.addEventListener("change", () => {
-      const lang = langSelect.value;
+  // Language switcher (desktop + mobile drawer)
+  const bindLangSelect = (el) => {
+    if (!el) return;
+    el.addEventListener("change", () => {
+      const lang = el.value;
       document.cookie = `agrimandi_lang=${encodeURIComponent(lang)}; path=/; max-age=31536000; SameSite=Lax`;
       window.location.reload();
     });
-  }
+  };
+  bindLangSelect(document.getElementById("topbarLanguageSelect"));
+  bindLangSelect(document.getElementById("mobileLanguageSelect"));
 
   // Logout triggers
   document.querySelectorAll("[data-logout-btn]").forEach((btn) => {
