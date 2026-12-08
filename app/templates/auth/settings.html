@@ -1,0 +1,43 @@
+{% extends "app_shell.html" %}
+{% block title %}Account Settings{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="am-card">
+      <h4 class="fw-bold mb-3">Appearance &amp; Language Settings</h4>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="setTheme">Color Theme</label>
+        <select id="setTheme" class="form-select">
+          <option value="light">Light Theme</option>
+          <option value="dark">Dark Theme</option>
+          <option value="system">Match System</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="setLang">Interface Language</label>
+        <select id="setLang" class="form-select">
+          <option value="en" {% if lang == 'en' %}selected{% endif %}>English</option>
+          <option value="hi" {% if lang == 'hi' %}selected{% endif %}>हिन्दी (Hindi)</option>
+          <option value="gu" {% if lang == 'gu' %}selected{% endif %}>ગુજરાતી (Gujarati)</option>
+        </select>
+      </div>
+      <button id="saveSetBtn" class="btn btn-primary">Apply Preferences</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("setTheme").value = localStorage.getItem("agrimandi_theme") || "light";
+  document.getElementById("saveSetBtn").addEventListener("click", () => {
+    const t = document.getElementById("setTheme").value;
+    const l = document.getElementById("setLang").value;
+    window.AgriTheme.apply(t, true);
+    document.cookie = `agrimandi_lang=${encodeURIComponent(l)}; path=/; max-age=31536000; SameSite=Lax`;
+    window.AgriAPI.toast("Settings saved.", "success");
+    setTimeout(() => window.location.reload(), 600);
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "app_shell.html" %}
+{% block title %}Commodities{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold mb-1">Commodity Directory</h4>
+    <p class="small text-muted-am mb-0">20 monitored agricultural commodities across cereals, vegetables, pulses, spices, oilseeds, and commercial crops.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <select id="catFilter" class="form-select form-select-sm">
+      <option value="">All Categories</option>
+      {% for cat in categories %}<option value="{{ cat.name }}">{{ cat.name }}</option>{% endfor %}
+    </select>
+    <input id="commSearch" type="search" class="form-control form-control-sm" placeholder="Filter crops..." />
+  </div>
+</div>
+
+<div id="commodityGrid" class="row g-3 am-stagger"></div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+function buildMiniSparkline(values, isPositive) {
+  if (!values || values.length < 2) {
+    return '<div class="small text-muted-am py-2">No recent sparkline</div>';
+  }
+  const w = 180, h = 36, pad = 3;
+  const min = Math.min(...values), max = Math.max(...values);
+  const range = Math.max(1e-6, max - min);
+  const pts = values.map((v, i) => {
+    const x = pad + (i / (values.length - 1)) * (w - pad * 2);
+    const y = h - pad - ((v - min) / range) * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  const stroke = isPositive ? "#16A34A" : "#EF4444";
+  return `<svg viewBox="0 0 ${w} ${h}" class="w-100" style="height:36px;" preserveAspectRatio="none" aria-label="14-day price sparkline">
+    <polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+  </svg>`;
+}
+
+async function loadCommodities() {
+  const cat = document.getElementById("catFilter").value;
+  const search = document.getElementById("commSearch").value.trim();
+  const q = new URLSearchParams();
+  if (cat) q.set("category", cat);
+  if (search) q.set("search", search);
+  const res = await window.AgriAPI.request(`/api/v1/commodities?${q.toString()}`);
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("commodityGrid").innerHTML = res.items.map((c) => {
+    const chg = c.change_pct || 0;
+    const badgeCls = chg >= 0 ? "am-badge-success" : "am-badge-danger";
+    const sign = chg >= 0 ? "+" : "";
+    return `
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+      <div class="am-card am-commodity-card am-hover-lift">
+        <div>
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <img src="${esc(c.image_path)}" alt="${esc(c.name)}" />
+            <span class="am-badge-soft ${badgeCls}">${sign}${chg}%</span>
+          </div>
+          <h5 class="fw-bold mb-0">${esc(c.name)}</h5>
+          <div class="small text-muted-am mb-2">${esc(c.category)} · ${esc(c.hindi_name || "")}</div>
+          <div class="fs-5 fw-bold tabular-nums text-primary">${c.latest_avg_price ? "₹" + Number(c.latest_avg_price).toLocaleString("en-IN") + "/qtl" : "—"}</div>
+          <div class="small text-muted-am mb-2">${c.reporting_mandis || 0} reporting mandis</div>
+          ${buildMiniSparkline(c.sparkline, chg >= 0)}
+        </div>
+        <div class="d-flex gap-2 mt-2 pt-2 border-top">
+          <a href="/commodities/${encodeURIComponent(c.name)}" class="btn btn-sm btn-primary flex-grow-1">View Analysis</a>
+          <button type="button" class="btn btn-sm btn-outline-success" onclick="saveComm('${esc(c.name)}')" aria-label="Add to watchlist"><i class="bi bi-bookmark-plus"></i></button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+window.saveComm = async function (name) {
+  try {
+    await window.AgriAPI.request("/api/v1/watchlist", { method: "POST", body: JSON.stringify({ commodity_name: name }) });
+    window.AgriAPI.toast(`${name} added to watchlist.`, "success");
+  } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadCommodities();
+  document.getElementById("catFilter").addEventListener("change", loadCommodities);
+  document.getElementById("commSearch").addEventListener("input", loadCommodities);
+});
+</script>
+{% endblock %}

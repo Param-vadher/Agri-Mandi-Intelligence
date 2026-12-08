@@ -1,0 +1,26 @@
+market_id,market_name,state,district,latitude,longitude,coordinates_verified,is_demo
+GJ-RAJ-01,Rajkot APMC,Gujarat,Rajkot,22.3039,70.8022,False,True
+GJ-GON-01,Gondal APMC,Gujarat,Rajkot,21.9612,70.7939,False,True
+GJ-UNJ-01,Unjha APMC,Gujarat,Mehsana,23.8037,72.3912,False,True
+GJ-AMD-01,Ahmedabad APMC,Gujarat,Ahmedabad,23.0225,72.5714,False,True
+GJ-SUR-01,Surat APMC,Gujarat,Surat,21.1702,72.8311,False,True
+MH-LAS-01,Lasalgaon APMC,Maharashtra,Nashik,20.1436,74.2392,False,True
+MH-PUN-01,Pune APMC,Maharashtra,Pune,18.5204,73.8567,False,True
+MH-NAS-01,Nashik APMC,Maharashtra,Nashik,19.9975,73.7898,False,True
+MH-NAG-01,Nagpur APMC,Maharashtra,Nagpur,21.1458,79.0882,False,True
+KA-BLR-01,Bengaluru APMC,Karnataka,Bengaluru Urban,12.9716,77.5946,False,True
+KA-HUB-01,Hubballi APMC,Karnataka,Dharwad,15.3647,75.124,False,True
+KA-MYS-01,Mysuru APMC,Karnataka,Mysuru,12.2958,76.6394,False,True
+RJ-JAI-01,Jaipur APMC,Rajasthan,Jaipur,26.9124,75.7873,False,True
+RJ-KOT-01,Kota APMC,Rajasthan,Kota,25.2138,75.8648,False,True
+RJ-JOD-01,Jodhpur APMC,Rajasthan,Jodhpur,26.2389,73.0243,False,True
+MP-IND-01,Indore APMC,Madhya Pradesh,Indore,22.7196,75.8577,False,True
+MP-UJJ-01,Ujjain APMC,Madhya Pradesh,Ujjain,23.1765,75.7885,False,True
+MP-BHO-01,Bhopal APMC,Madhya Pradesh,Bhopal,23.2599,77.4126,False,True
+PB-LUD-01,Ludhiana APMC,Punjab,Ludhiana,30.901,75.8573,False,True
+PB-AMR-01,Amritsar APMC,Punjab,Amritsar,31.634,74.8723,False,True
+HR-KAR-01,Karnal APMC,Haryana,Karnal,29.6857,76.9905,False,True
+HR-HIS-01,Hisar APMC,Haryana,Hisar,29.1492,75.7217,False,True
+UP-AGR-01,Agra APMC,Uttar Pradesh,Agra,27.1767,78.0081,False,True
+UP-LKO-01,Lucknow APMC,Uttar Pradesh,Lucknow,26.8467,80.9462,False,True
+UP-KAN-01,Kanpur APMC,Uttar Pradesh,Kanpur Nagar,26.4499,80.3319,False,True

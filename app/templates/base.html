@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="{{ lang | default('en') }}" data-user-theme="{{ user_theme | default('light') }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}AgriMandi Intelligence{% endblock %} — Smarter Markets. Better Decisions.</title>
+  <link rel="icon" type="image/svg+xml" href="/static/images/branding/favicon.svg" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("agrimandi_theme") || document.documentElement.getAttribute("data-user-theme") || "light";
+        var eff = saved === "system"
+          ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+          : (saved === "dark" ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", eff);
+        document.documentElement.setAttribute("data-bs-theme", eff);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/vendor/bootstrap/bootstrap.min.css" />
+  <link rel="stylesheet" href="/static/vendor/bootstrap-icons/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="/static/vendor/aos/aos.css" />
+  <link rel="stylesheet" href="/static/vendor/toastify/toastify.min.css" />
+  <link rel="stylesheet" href="/static/vendor/sweetalert2/sweetalert2.min.css" />
+  <link rel="stylesheet" href="/static/vendor/tom-select/tom-select.bootstrap5.min.css" />
+  <link rel="stylesheet" href="/static/vendor/flatpickr/flatpickr.min.css" />
+  <link rel="stylesheet" href="/static/vendor/tippy/tippy.css" />
+  <link rel="stylesheet" href="/static/css/variables.css" />
+  <link rel="stylesheet" href="/static/css/base.css" />
+  <link rel="stylesheet" href="/static/css/components.css" />
+  <link rel="stylesheet" href="/static/css/animations.css" />
+  <link rel="stylesheet" href="/static/css/dark-mode.css" />
+  <link rel="stylesheet" href="/static/css/responsive.css" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div id="scrollProgressBar" class="am-scroll-progress"></div>
+  {% block root_content %}{% endblock %}
+
+  <script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/static/vendor/lucide/lucide.min.js"></script>
+  <script src="/static/vendor/aos/aos.js"></script>
+  <script src="/static/vendor/gsap/gsap.min.js"></script>
+  <script src="/static/vendor/toastify/toastify.min.js"></script>
+  <script src="/static/vendor/sweetalert2/sweetalert2.all.min.js"></script>
+  <script src="/static/vendor/countup/countUp.umd.js"></script>
+  <script src="/static/vendor/tippy/popper.min.js"></script>
+  <script src="/static/vendor/tippy/tippy-bundle.umd.min.js"></script>
+  <script src="/static/vendor/tom-select/tom-select.complete.min.js"></script>
+  <script src="/static/vendor/flatpickr/flatpickr.min.js"></script>
+  <script src="/static/vendor/plotly/plotly.min.js"></script>
+  <script src="/static/js/theme.js"></script>
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/animations.js"></script>
+  <script src="/static/js/charts.js"></script>
+  <script src="/static/js/main.js"></script>
+  {% block scripts_extra %}{% endblock %}
+</body>
+</html>

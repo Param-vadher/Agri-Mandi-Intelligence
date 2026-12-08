@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/auth.css" />
+{% endblock %}
+
+{% block root_content %}
+<div class="am-auth-wrapper">
+  <div class="am-auth-visual">
+    <div>
+      <a href="/"><img src="/static/images/branding/logo-dark.svg" alt="AgriMandi Intelligence" height="40" /></a>
+    </div>
+    <div class="text-center my-4">
+      <img src="/static/images/illustrations/auth-harvest.svg" alt="Agricultural Market Analytics" class="img-fluid" style="max-height:360px;" />
+    </div>
+    <div class="small text-white-50">
+      Smarter Markets. Better Decisions. · Transparent APMC Volatility, Arbitrage &amp; Forecasting.
+    </div>
+  </div>
+
+  <div class="am-auth-panel">
+    <div class="am-auth-card am-fade-in">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h3 class="fw-bold mb-1">Welcome Back</h3>
+          <p class="small text-muted-am mb-0">Sign in to access AgriMandi Intelligence</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-theme-toggle aria-label="Toggle theme">
+          <i class="bi bi-moon-stars-fill" data-theme-icon></i>
+        </button>
+      </div>
+
+      <div id="loginErrorBox" class="alert alert-danger small d-none" role="alert"></div>
+
+      <form id="loginForm" novalidate>
+        <input type="hidden" id="nextUrlInput" value="{{ next_url | default('/dashboard') }}" />
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="loginIdentifier">Username or Email</label>
+          <input id="loginIdentifier" type="text" class="form-control" autocomplete="username" required />
+        </div>
+        <div class="mb-3">
+          <div class="d-flex justify-content-between">
+            <label class="form-label small fw-semibold" for="loginPassword">Password</label>
+            <a href="/forgot-password" class="small">Forgot password?</a>
+          </div>
+          <div class="input-group">
+            <input id="loginPassword" type="password" class="form-control" autocomplete="current-password" required />
+            <button class="btn btn-outline-secondary" type="button" id="toggleLoginPwd" aria-label="Toggle password visibility">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="rememberMeCheck" />
+          <label class="form-check-label small" for="rememberMeCheck">Keep me signed in for 7 days</label>
+        </div>
+        <button id="loginSubmitBtn" type="submit" class="btn btn-primary w-100">
+          <span class="btn-label">Sign In</span>
+        </button>
+      </form>
+
+      <div class="text-center small text-muted-am mt-4">
+        New to AgriMandi? <a href="/register" class="fw-semibold">Create an account</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const pwdInput = document.getElementById("loginPassword");
+  document.getElementById("toggleLoginPwd")?.addEventListener("click", () => {
+    const isPwd = pwdInput.type === "password";
+    pwdInput.type = isPwd ? "text" : "password";
+  });
+
+  document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById("loginErrorBox");
+    const btn = document.getElementById("loginSubmitBtn");
+    errBox.classList.add("d-none");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Signing in...';
+    try {
+      await window.AgriAPI.request("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          identifier: document.getElementById("loginIdentifier").value,
+          password: pwdInput.value,
+          remember_me: document.getElementById("rememberMeCheck").checked,
+        }),
+      });
+      const nextUrl = document.getElementById("nextUrlInput").value || "/dashboard";
+      window.location.href = nextUrl.startsWith("/") && !nextUrl.startsWith("//") ? nextUrl : "/dashboard";
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Sign In";
+    }
+  });
+});
+</script>
+{% endblock %}

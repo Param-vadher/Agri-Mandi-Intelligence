@@ -1,0 +1,41 @@
+{% extends "app_shell.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Notification Center</h4>
+    <p class="small text-muted-am mb-0">Triggered price, volatility, arbitrage, and synchronization alerts.</p>
+  </div>
+  <button id="markAllReadBtn" class="btn btn-sm btn-outline-primary">Mark All as Read</button>
+</div>
+<div id="notifList" class="d-grid gap-2"></div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadNotifs() {
+  const res = await window.AgriAPI.request("/api/v1/notifications");
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("notifList").innerHTML = (res.items || []).map((n) => `
+    <div class="am-card d-flex justify-content-between align-items-start gap-3 ${n.is_read ? 'opacity-75' : 'border-success'}">
+      <div>
+        <div class="fw-bold">${esc(n.title)} ${n.is_read ? '' : '<span class="badge bg-success ms-1">Unread</span>'}</div>
+        <div class="small text-muted-am mt-1">${esc(n.message)}</div>
+        <div class="small text-muted-am mt-1">${n.created_at.slice(0, 19).replace("T", " ")}</div>
+      </div>
+      ${n.is_read ? '' : `<button class="btn btn-sm btn-outline-success" onclick="readNotif(${n.id})">Mark Read</button>`}
+    </div>`).join("") || '<div class="am-card text-center py-4 text-muted-am">No notifications yet.</div>';
+}
+window.readNotif = async function (id) {
+  await window.AgriAPI.request(`/api/v1/notifications/${id}/read`, { method: "POST" });
+  loadNotifs();
+};
+document.addEventListener("DOMContentLoaded", () => {
+  loadNotifs();
+  document.getElementById("markAllReadBtn").addEventListener("click", async () => {
+    await window.AgriAPI.request("/api/v1/notifications/read-all", { method: "POST" });
+    loadNotifs();
+  });
+});
+</script>
+{% endblock %}

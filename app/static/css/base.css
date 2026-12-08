@@ -1,0 +1,123 @@
+/* Base Typography, Layout, Tables, and Focus Accessibility */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--am-font-sans);
+  background-color: var(--am-bg);
+  color: var(--am-text);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.tabular-nums,
+td.num,
+.kpi-value,
+.price-num {
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--am-primary);
+  text-decoration: none;
+  transition: color var(--am-transition);
+}
+
+a:hover {
+  color: var(--am-primary-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--am-secondary);
+  outline-offset: 2px;
+}
+
+.form-control,
+.form-select {
+  background-color: var(--am-surface);
+  color: var(--am-text);
+  border: 1px solid var(--am-border);
+  border-radius: var(--am-radius-sm);
+  padding: 0.56rem 0.85rem;
+  transition: border-color var(--am-transition), box-shadow var(--am-transition);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--am-surface);
+  color: var(--am-text);
+  border-color: var(--am-primary);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+}
+
+.btn {
+  border-radius: var(--am-radius-sm);
+  font-weight: 600;
+  padding: 0.52rem 1rem;
+  transition: transform var(--am-transition), box-shadow var(--am-transition), background-color var(--am-transition);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background-color: var(--am-primary);
+  border-color: var(--am-primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background-color: var(--am-primary-hover);
+  border-color: var(--am-primary-hover);
+  box-shadow: 0 6px 16px rgba(21, 128, 61, 0.28);
+}
+
+.btn-outline-primary {
+  color: var(--am-primary);
+  border-color: var(--am-primary);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--am-primary);
+  border-color: var(--am-primary);
+  color: #ffffff;
+}
+
+.table {
+  color: var(--am-text);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--am-border);
+}
+
+.table thead th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--am-text-muted);
+  border-bottom: 1px solid var(--am-border);
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  transition: background-color var(--am-transition);
+}
+
+.table tbody tr:hover {
+  background-color: rgba(34, 197, 94, 0.05);
+}
+
+.text-muted-am {
+  color: var(--am-text-muted) !important;
+}

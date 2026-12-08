@@ -1,0 +1,102 @@
+{% extends "app_shell.html" %}
+{% block title %}Watchlist{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Personal Market Watchlist</h4>
+    <p class="small text-muted-am mb-0">Save preferred commodities, mandis, varieties, and grades for quick tracking.</p>
+  </div>
+</div>
+
+<div class="am-card mb-3">
+  <form id="wlAddForm" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="wlComm">Commodity</label>
+      <select id="wlComm" class="form-select form-select-sm">
+        {% for c in commodities %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="wlMkt">Mandi (Optional)</label>
+      <select id="wlMkt" class="form-select form-select-sm">
+        <option value="">All Mandis</option>
+        {% for m in mandis %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="wlGrade">Grade</label>
+      <select id="wlGrade" class="form-select form-select-sm">
+        <option value="">Any</option>
+        <option value="FAQ">FAQ</option>
+        <option value="Grade-A">Grade-A</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="wlNotes">Notes</label>
+      <input id="wlNotes" type="text" class="form-control form-control-sm" placeholder="Optional note" />
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-sm btn-primary w-100">Add to Watchlist</button>
+    </div>
+  </form>
+</div>
+
+<div id="wlContainer" class="row g-3"></div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadWatchlist() {
+  const res = await window.AgriAPI.request("/api/v1/watchlist");
+  const esc = window.AgriAPI.escapeHtml;
+  const cont = document.getElementById("wlContainer");
+  if (!(res.items || []).length) {
+    cont.innerHTML = '<div class="col-12"><div class="am-card text-center py-4 text-muted-am">Your watchlist is empty. Add a commodity above.</div></div>';
+    return;
+  }
+  cont.innerHTML = res.items.map((it) => `
+    <div class="col-md-6 col-lg-4">
+      <div class="am-card am-hover-lift h-100 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-start">
+            <h5 class="fw-bold mb-1">${esc(it.commodity_name)}</h5>
+            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="removeWl(${it.id})"><i class="bi bi-trash"></i></button>
+          </div>
+          <div class="small text-muted-am">${esc(it.market_name || "All Mandis")} ${it.grade ? "· " + esc(it.grade) : ""}</div>
+          ${it.notes ? `<div class="small mt-2">${esc(it.notes)}</div>` : ""}
+        </div>
+        <div class="mt-3 pt-2 border-top d-flex gap-2">
+          <a href="/commodities/${encodeURIComponent(it.commodity_name)}" class="btn btn-sm btn-outline-primary flex-grow-1">Analysis</a>
+          <a href="/forecast?commodity=${encodeURIComponent(it.commodity_name)}" class="btn btn-sm btn-outline-success">Forecast</a>
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+window.removeWl = async function (id) {
+  await window.AgriAPI.request(`/api/v1/watchlist/${id}`, { method: "DELETE" });
+  window.AgriAPI.toast("Removed from watchlist.", "info");
+  loadWatchlist();
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadWatchlist();
+  document.getElementById("wlAddForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await window.AgriAPI.request("/api/v1/watchlist", {
+      method: "POST",
+      body: JSON.stringify({
+        commodity_name: document.getElementById("wlComm").value,
+        market_name: document.getElementById("wlMkt").value || null,
+        grade: document.getElementById("wlGrade").value || null,
+        notes: document.getElementById("wlNotes").value || null,
+      }),
+    });
+    window.AgriAPI.toast("Watchlist updated.", "success");
+    e.target.reset();
+    loadWatchlist();
+  });
+});
+</script>
+{% endblock %}

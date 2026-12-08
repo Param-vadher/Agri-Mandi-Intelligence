@@ -1,0 +1,49 @@
+{% extends "app_shell.html" %}
+{% block title %}Data Sources{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Agricultural Data Sources &amp; Provenance</h4>
+  <p class="small text-muted-am mb-0">Configured official APIs, permitted HTML portals, and demonstration fixtures.</p>
+</div>
+<div class="am-card mb-3">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Source Name</th><th>Type</th><th>Mode</th><th>Status</th><th>Last Sync</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for s in sources %}
+        <tr>
+          <td class="fw-semibold">{{ s.name }}</td>
+          <td><span class="badge bg-secondary-subtle text-body text-uppercase">{{ s.source_type }}</span></td>
+          <td>{{ s.data_mode }}</td>
+          <td><span class="am-badge-soft {% if s.last_status == 'success' %}am-badge-success{% elif s.last_status == 'failed' %}am-badge-danger{% else %}am-badge-info{% endif %}">{{ s.last_status }}</span></td>
+          <td>{{ s.last_sync_at.strftime('%Y-%m-%d %H:%M') if s.last_sync_at else 'Never' }}</td>
+          <td class="small text-muted-am">{{ s.notes }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="am-card">
+  <h6 class="fw-bold mb-2">Recent Ingestion Batches &amp; Write Throughput</h6>
+  <div class="table-responsive">
+    <table class="table table-sm small align-middle mb-0">
+      <thead><tr><th>Batch ID</th><th>Source</th><th>Mode</th><th class="text-end">Valid</th><th class="text-end">Duplicates</th><th class="text-end">Rejected</th><th class="text-end">Throughput (rec/s)</th></tr></thead>
+      <tbody>
+        {% for b in batches %}
+        <tr>
+          <td><code>{{ b.batch_id }}</code></td>
+          <td>{{ b.source_name }}</td>
+          <td>{{ b.data_mode }}</td>
+          <td class="text-end num text-success fw-semibold">{{ b.valid_count }}</td>
+          <td class="text-end num">{{ b.duplicate_count }}</td>
+          <td class="text-end num">{{ b.rejected_count }}</td>
+          <td class="text-end num fw-bold">{{ b.throughput_rec_per_sec }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

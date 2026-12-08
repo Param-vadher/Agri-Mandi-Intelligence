@@ -1,0 +1,87 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import disclaimer_banner %}
+{% block title %}Market Recommendations{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Transparent Scenario-Based Market Recommendations</h4>
+  <p class="small text-muted-am mb-0">Weighted multi-criteria ranking: 50% Net Margin, 20% Stability, 15% Route Proximity, 15% Data Freshness.</p>
+</div>
+{{ disclaimer_banner() }}
+
+<div class="am-card mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="recComm">Commodity</label>
+      <select id="recComm" class="form-select form-select-sm">
+        {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold" for="recSrc">Origin / Source Mandi</label>
+      <select id="recSrc" class="form-select form-select-sm">
+        {% for m in mandis %}<option value="{{ m.name }}" {% if m.name == 'Lasalgaon APMC' %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="recQty">Quantity (qtl)</label>
+      <input id="recQty" type="number" class="form-control form-control-sm" value="50" min="1" />
+    </div>
+    <div class="col-md-3">
+      <button id="recRunBtn" class="btn btn-sm btn-primary w-100">Rank Destination Markets</button>
+    </div>
+  </div>
+  <div id="recAssumptions" class="small text-muted-am mt-2"></div>
+</div>
+
+<div class="am-card">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>#</th><th>Destination Mandi</th><th>State</th><th class="text-end">Dist (km)</th>
+          <th class="text-end">Dest Modal (₹)</th><th class="text-end">Freight/qtl</th>
+          <th class="text-end">Net Margin %</th><th class="text-end">7d Vol</th>
+          <th class="text-end">Score</th><th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="recBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadRecs() {
+  const c = document.getElementById("recComm").value;
+  const s = document.getElementById("recSrc").value;
+  const q = document.getElementById("recQty").value || 50;
+  const res = await window.AgriAPI.request(`/api/v1/recommendations?commodity=${encodeURIComponent(c)}&source_market=${encodeURIComponent(s)}&quantity_quintals=${q}`);
+  if (!res.available) {
+    window.AgriAPI.toast(res.reason || "No recommendations available.", "warning");
+    document.getElementById("recBody").innerHTML = "";
+    return;
+  }
+  document.getElementById("recAssumptions").textContent = `${res.assumptions} | Source Modal: ₹${res.source_modal_price}/qtl (${res.source_grade})`;
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("recBody").innerHTML = (res.recommendations || []).map((r, i) => `
+    <tr>
+      <td class="fw-bold">${i + 1}</td>
+      <td class="fw-semibold">${esc(r.destination_mandi)}</td>
+      <td>${esc(r.state)}</td>
+      <td class="text-end num">${r.distance_km}</td>
+      <td class="text-end num">₹${r.destination_modal_price}</td>
+      <td class="text-end num">₹${r.freight_per_quintal}</td>
+      <td class="text-end num fw-bold ${r.net_margin_pct > 12 ? 'text-success' : r.net_margin_pct > 0 ? 'text-primary' : 'text-danger'}">${r.net_margin_pct}%</td>
+      <td class="text-end num">${r.volatility_7d_pct ?? "—"}%</td>
+      <td class="text-end num fw-bold">${r.composite_score}</td>
+      <td>${r.grade_compatible ? '<span class="am-badge-soft am-badge-success">Same Grade</span>' : '<span class="am-badge-soft am-badge-warning">Diff Grade (' + esc(r.grade) + ')</span>'}</td>
+    </tr>`).join("");
+}
+document.addEventListener("DOMContentLoaded", () => {
+  loadRecs();
+  document.getElementById("recRunBtn").addEventListener("click", loadRecs);
+});
+</script>
+{% endblock %}

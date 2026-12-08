@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Create Account{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="/static/css/auth.css" />
+{% endblock %}
+
+{% block root_content %}
+<div class="am-auth-wrapper">
+  <div class="am-auth-visual">
+    <div>
+      <a href="/"><img src="/static/images/branding/logo-dark.svg" alt="AgriMandi Intelligence" height="40" /></a>
+    </div>
+    <div class="text-center my-4">
+      <img src="/static/images/illustrations/auth-harvest.svg" alt="Register on AgriMandi" class="img-fluid" style="max-height:350px;" />
+    </div>
+    <div class="small text-white-50">
+      Register as a Farmer or Agricultural Trader. Administrator accounts are provisioned exclusively via local security scripts.
+    </div>
+  </div>
+
+  <div class="am-auth-panel">
+    <div class="am-auth-card am-fade-in">
+      <h3 class="fw-bold mb-1">Create Account</h3>
+      <p class="small text-muted-am mb-3">Access market analytics, watchlists, and forecasts</p>
+
+      <div id="regErrorBox" class="alert alert-danger small d-none"></div>
+
+      <form id="registerForm">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="regUsername">Username</label>
+            <input id="regUsername" type="text" class="form-control" required minlength="3" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="regRole">Role</label>
+            <select id="regRole" class="form-select">
+              <option value="farmer">Farmer</option>
+              <option value="trader">Trader</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="regFullName">Full Name</label>
+          <input id="regFullName" type="text" class="form-control" required minlength="2" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="regEmail">Email Address</label>
+          <input id="regEmail" type="email" class="form-control" required />
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="regState">Preferred State</label>
+          <select id="regState" class="form-select">
+            <option value="Gujarat">Gujarat</option>
+            <option value="Maharashtra">Maharashtra</option>
+            <option value="Karnataka">Karnataka</option>
+            <option value="Rajasthan">Rajasthan</option>
+            <option value="Madhya Pradesh">Madhya Pradesh</option>
+            <option value="Punjab">Punjab</option>
+            <option value="Haryana">Haryana</option>
+            <option value="Uttar Pradesh">Uttar Pradesh</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="regPassword">Password</label>
+          <div class="input-group">
+            <input id="regPassword" type="password" class="form-control" required minlength="8" autocomplete="new-password" />
+            <button class="btn btn-outline-secondary" type="button" id="toggleRegPwd" aria-label="Toggle password">
+              <i class="bi bi-eye"></i>
+            </button>
+          </div>
+          <div class="am-password-meter mt-2"><div id="pwdStrengthFill" class="am-password-meter-fill"></div></div>
+          <div id="pwdStrengthText" class="small text-muted-am mt-1">Min 8 chars (upper, lower, number) or 14+ char passphrase.</div>
+        </div>
+        <button id="regSubmitBtn" type="submit" class="btn btn-primary w-100 mt-3">Create Account</button>
+      </form>
+
+      <div class="text-center small text-muted-am mt-3">
+        Already registered? <a href="/login" class="fw-semibold">Sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const pwd = document.getElementById("regPassword");
+  const fill = document.getElementById("pwdStrengthFill");
+  const label = document.getElementById("pwdStrengthText");
+
+  document.getElementById("toggleRegPwd")?.addEventListener("click", () => {
+    pwd.type = pwd.type === "password" ? "text" : "password";
+  });
+
+  pwd?.addEventListener("input", () => {
+    const v = pwd.value;
+    let score = 0;
+    if (v.length >= 8) score += 30;
+    if (v.length >= 14) score += 35;
+    if (/[A-Z]/.test(v)) score += 15;
+    if (/[a-z]/.test(v)) score += 10;
+    if (/\d/.test(v)) score += 10;
+    score = Math.min(100, score);
+    fill.style.width = score + "%";
+    fill.style.backgroundColor = score >= 75 ? "#16A34A" : score >= 45 ? "#F59E0B" : "#EF4444";
+    label.textContent = score >= 75 ? "Strong password" : score >= 45 ? "Moderate strength" : "Weak password";
+  });
+
+  document.getElementById("registerForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById("regErrorBox");
+    const btn = document.getElementById("regSubmitBtn");
+    errBox.classList.add("d-none");
+    btn.disabled = true;
+    try {
+      await window.AgriAPI.request("/api/v1/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          username: document.getElementById("regUsername").value,
+          role: document.getElementById("regRole").value,
+          full_name: document.getElementById("regFullName").value,
+          email: document.getElementById("regEmail").value,
+          state_preference: document.getElementById("regState").value,
+          password: pwd.value,
+        }),
+      });
+      window.location.href = "/dashboard";
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

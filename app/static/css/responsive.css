@@ -1,0 +1,60 @@
+/* Responsive Breakpoints: 360px, 390px, 768px, 1024px, 1440px, 1920px */
+@media (max-width: 1199.98px) {
+  .am-topbar {
+    padding: 0 1rem;
+    gap: 0.55rem;
+  }
+  .am-search-box {
+    min-width: 140px;
+    max-width: 190px;
+  }
+  .am-mode-pill .am-hide-xs {
+    display: none;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .am-auth-wrapper {
+    grid-template-columns: 1fr;
+  }
+  .am-auth-visual {
+    display: none;
+  }
+
+  .am-sidebar {
+    transform: translateX(-100%);
+    width: var(--am-sidebar-width);
+  }
+  body.sidebar-mobile-open .am-sidebar {
+    transform: translateX(0);
+    box-shadow: var(--am-shadow-lg);
+  }
+  body.sidebar-mobile-open #mobileSidebarBackdrop {
+    display: block !important;
+  }
+  .am-main {
+    margin-left: 0 !important;
+  }
+  .am-search-box {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .am-topbar {
+    padding: 0 0.85rem;
+    gap: 0.5rem;
+  }
+  .am-content {
+    padding: 1rem 0.85rem 2rem;
+  }
+  .am-kpi-value {
+    font-size: 1.3rem;
+  }
+  .am-chart-box {
+    min-height: 270px;
+  }
+  .am-mode-pill .am-hide-xs {
+    display: none;
+  }
+}

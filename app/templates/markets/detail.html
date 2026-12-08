@@ -1,0 +1,80 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card %}
+{% block title %}{{ mandi.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">{{ mandi.name }} <span class="badge bg-success-subtle text-success fs-6">{{ mandi.state.name }}</span></h4>
+    <p class="small text-muted-am mb-0">District: {{ mandi.district.name }} · Code: {{ mandi.market_code }} · Coordinates: {{ mandi.latitude }}, {{ mandi.longitude }} ({{ 'Verified' if mandi.coordinates_verified else 'Approximate Demo Center' }})</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/compare" class="btn btn-sm btn-outline-primary">Compare Markets</a>
+    <a href="/map?market={{ mandi.name | urlencode }}" class="btn btn-sm btn-primary"><i class="bi bi-geo-alt me-1"></i>View on Mandi Map</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">{{ chart_card("Mandi Price Trend", "Selected commodity history at " ~ mandi.name, "mktTrendChart", "340px") }}</div>
+  <div class="col-lg-4">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-3">Supported Commodities</h6>
+      <select id="mktCommSelect" class="form-select form-select-sm mb-3">
+        {% for c in supported_commodities %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+      </select>
+      <div class="p-3 rounded border mb-3">
+        <div class="small text-muted-am">7-Day Volatility</div>
+        <div id="mktVolVal" class="fs-4 fw-bold tabular-nums text-warning">—</div>
+      </div>
+      <div class="small text-muted-am">{{ mandi.notes }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">{{ chart_card("Mandi Arrival Volume", "Reported daily arrivals (Quintals)", "mktArrChart", "300px") }}</div>
+  <div class="col-lg-6">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-2">Recent Price History</h6>
+      <div class="table-responsive" style="max-height:300px;">
+        <table class="table table-sm small mb-0">
+          <thead><tr><th>Date</th><th class="text-end">Min (₹)</th><th class="text-end">Modal (₹)</th><th class="text-end">Max (₹)</th><th class="text-end">Arrival</th></tr></thead>
+          <tbody id="mktHistBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts_extra %}
+<script>
+async function loadMktSeries() {
+  const c = document.getElementById("mktCommSelect").value;
+  if (!c) return;
+  const mkt = "{{ mandi.name }}";
+  const [res, vol] = await Promise.all([
+    window.AgriAPI.request(`/api/v1/prices/history?commodity=${encodeURIComponent(c)}&market=${encodeURIComponent(mkt)}`),
+    window.AgriAPI.request(`/api/v1/volatility?commodity=${encodeURIComponent(c)}&market=${encodeURIComponent(mkt)}&window=7`),
+  ]);
+  const s = res.series || [];
+  document.getElementById("mktVolVal").textContent = vol.available ? `${vol.latest_volatility_pct}% (${vol.risk_category.level})` : "Insufficient data";
+  window.AgriCharts.render("mktTrendChart", [{
+    x: s.map((x) => x.date), y: s.map((x) => x.modal_price), type: "scatter", mode: "lines", line: { color: "#15803D", width: 2.4 }, name: c
+  }]);
+  window.AgriCharts.render("mktArrChart", [{
+    x: s.map((x) => x.date), y: s.map((x) => x.arrival_quantity), type: "bar", marker: { color: "#06B6D4" }, name: "Arrivals"
+  }]);
+  document.getElementById("mktHistBody").innerHTML = s.slice(-20).reverse().map((r) => `
+    <tr>
+      <td>${r.date}</td>
+      <td class="text-end num">₹${r.min_price}</td>
+      <td class="text-end num fw-bold text-primary">₹${r.modal_price}</td>
+      <td class="text-end num">₹${r.max_price}</td>
+      <td class="text-end num">${r.arrival_quantity ?? "—"}</td>
+    </tr>`).join("");
+}
+document.addEventListener("DOMContentLoaded", () => {
+  loadMktSeries();
+  document.getElementById("mktCommSelect")?.addEventListener("change", loadMktSeries);
+});
+</script>
+{% endblock %}

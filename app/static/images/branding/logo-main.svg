@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" fill="none">
+  <defs>
+    <linearGradient id="agGradFull" x1="0" y1="0" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#15803D"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="48" height="48" rx="13" fill="url(#agGradFull)"/>
+  <path d="M13 38C13 24 24 16 39 16C39 30 31 39 16 39" stroke="#ECFDF5" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M16 38L26 28L31 32L39 21" stroke="#84CC16" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="39" cy="21" r="2.8" fill="#FDE047"/>
+  <text x="62" y="28" font-family="Inter, Segoe UI, sans-serif" font-size="19" font-weight="800" fill="#0F172A">AgriMandi</text>
+  <text x="62" y="44" font-family="Inter, Segoe UI, sans-serif" font-size="11" font-weight="600" letter-spacing="1.4" fill="#15803D">INTELLIGENCE</text>
+</svg>

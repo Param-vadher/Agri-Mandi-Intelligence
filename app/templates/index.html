@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+{% block title %}AgriMandi Intelligence{% endblock %}
+{% block head_extra %}
+<link rel="stylesheet" href="/static/vendor/swiper/swiper-bundle.min.css" />
+<link rel="stylesheet" href="/static/css/landing.css" />
+{% endblock %}
+
+{% block root_content %}
+<!-- 1. Sticky Navbar -->
+<nav id="landingNavbar" class="navbar navbar-expand-lg sticky-top am-landing-nav">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center" href="/">
+      <img src="/static/images/branding/logo-main.svg" alt="AgriMandi Intelligence" height="38" />
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#landingNavMenu" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="landingNavMenu">
+      <ul class="navbar-nav mx-auto gap-lg-2">
+        <li class="nav-item"><a class="nav-link am-nav-link-underline" href="#home">Home</a></li>
+        <li class="nav-item"><a class="nav-link am-nav-link-underline" href="#about">About</a></li>
+        <li class="nav-item"><a class="nav-link am-nav-link-underline" href="#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link am-nav-link-underline" href="#market-overview">Market Overview</a></li>
+        <li class="nav-item"><a class="nav-link am-nav-link-underline" href="#how-it-works">How It Works</a></li>
+        <li class="nav-item"><a class="nav-link am-nav-link-underline" href="#contact">Contact</a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-theme-toggle aria-label="Toggle color theme">
+          <i class="bi bi-moon-stars-fill" data-theme-icon></i>
+        </button>
+        {% if user %}
+        <a href="/dashboard" class="btn btn-primary btn-sm px-3">Go to Dashboard</a>
+        {% else %}
+        <a href="/login" class="btn btn-outline-primary btn-sm px-3">Login</a>
+        <a href="/register" class="btn btn-primary btn-sm px-3">Get Started</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- 2. Hero Section -->
+<section id="home" class="am-hero">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="am-badge-soft am-badge-success mb-3 am-hero-animate">
+          <span class="am-status-dot"></span>
+          {{ 'Demonstration Dataset Active (Seed=42)' if demo_mode else 'Live APMC Mode' }}
+        </span>
+        <h1 class="am-hero-headline mb-3 am-hero-animate">
+          Transform Agricultural Data into <span class="am-gradient-text">Smarter Market Decisions.</span>
+        </h1>
+        <p class="lead text-muted-am mb-4 am-hero-animate">
+          Compare wholesale APMC mandi prices, measure 7-day rolling price volatility, evaluate transport-adjusted inter-mandi arbitrage spreads, and inspect transparent ML price forecasts—without treating estimates as guaranteed outcomes.
+        </p>
+        <div class="d-flex flex-wrap gap-3 am-hero-animate">
+          <a href="{{ '/prices' if user else '/login?next=/prices' }}" class="btn btn-primary btn-lg am-icon-nudge">
+            Explore Market Prices <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+          <a href="{{ '/dashboard' if user else '/register' }}" class="btn btn-outline-primary btn-lg">
+            {{ 'Open Analytics Hub' if user else 'Get Started' }}
+          </a>
+        </div>
+        <div class="mt-4 small text-muted-am d-flex flex-wrap gap-4 am-hero-animate">
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i> {{ summary.total_commodities }} Commodities</span>
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i> {{ summary.total_mandis }} Mandis across {{ summary.total_states }} States</span>
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i> {{ "{:,}".format(summary.total_records) }} Historical Records</span>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="am-card p-4 am-hover-lift am-hero-animate">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <div class="small text-muted-am fw-semibold">DEMO SNAPSHOT · INTER-MANDI ANALYTICS</div>
+              <h5 class="fw-bold mb-0">Onion Wholesale Price Trend</h5>
+            </div>
+            <span class="am-badge-soft am-badge-info">INR / Quintal</span>
+          </div>
+          <div id="landingHeroChart" style="height:240px;"></div>
+          <div class="row g-2 mt-2">
+            {% for item in ticker_items[:3] %}
+            <div class="col-4">
+              <div class="p-2 rounded border bg-light bg-opacity-50">
+                <div class="small fw-semibold text-truncate">{{ item.commodity }}</div>
+                <div class="fw-bold tabular-nums text-primary">₹{{ "{:,.0f}".format(item.modal_price) }}</div>
+                <div class="small text-muted-am text-truncate">{{ item.market }}</div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Agricultural Market Price Ticker -->
+<div class="am-ticker-wrap" aria-label="Latest Demo Commodity Prices Ticker">
+  <div class="am-ticker-track">
+    {% for item in ticker_items + ticker_items %}
+    <div class="am-ticker-item">
+      <strong class="text-success">{{ item.commodity }}</strong>
+      <span class="text-white-50">({{ item.market }})</span>
+      <span class="tabular-nums fw-bold">₹{{ "{:,.0f}".format(item.modal_price) }}/qtl</span>
+      <span class="badge bg-secondary bg-opacity-25 text-light">{{ item.date }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 4. Agricultural Market Challenges & 5. Platform Benefits -->
+<section id="about" class="am-section">
+  <div class="container">
+    <div class="row g-4 align-items-stretch">
+      <div class="col-lg-6" data-aos="fade-up">
+        <div class="am-card h-100">
+          <span class="am-badge-soft am-badge-warning mb-2">Market Challenge</span>
+          <h3 class="fw-bold mb-3">Why Higher Quoted Prices Can Still Lose Money</h3>
+          <p class="text-muted-am">
+            Wholesale agricultural prices vary sharply across neighbouring districts, yet selling in a higher-priced mandi does not guarantee higher net realization. Distance-driven freight, loading/unloading, packaging, commission fees, and perishable spoilage can erase headline price spreads.
+          </p>
+          <ul class="list-unstyled d-grid gap-2 mt-3 mb-0">
+            <li><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Inconsistent crop spellings across regional portals (e.g., <em>Ground Nut</em> vs <em>Groundnut</em>)</li>
+            <li><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Mixed price units (per 20 kg mann vs per quintal vs per tonne)</li>
+            <li><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Sudden price spikes driven by uneven daily market arrivals</li>
+          </ul>
+        </div>
+      </div>
+      <div class="col-lg-6" data-aos="fade-up" data-aos-delay="100">
+        <div class="am-card h-100">
+          <span class="am-badge-soft am-badge-success mb-2">Platform Solution</span>
+          <h3 class="fw-bold mb-3">Transparent Data Engineering &amp; Cost-Adjusted Analytics</h3>
+          <p class="text-muted-am">
+            AgriMandi Intelligence combines regex standardization, append-only Apache Parquet time-series storage, NumPy vectorized arbitrage matrices, rolling volatility metrics, and walk-forward machine learning forecasts in one workspace.
+          </p>
+          <ul class="list-unstyled d-grid gap-2 mt-3 mb-0">
+            <li><i class="bi bi-check-circle-fill text-success me-2"></i>Exact academic net arbitrage formula separated from optional handling costs</li>
+            <li><i class="bi bi-check-circle-fill text-success me-2"></i>7-day, 14-day, 30-day &amp; 90-day log-return volatility indicators</li>
+            <li><i class="bi bi-check-circle-fill text-success me-2"></i>Auditable source provenance and clear separation of demo vs real data</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Feature Cards & 7. Commodity Categories -->
+<section id="features" class="am-section am-section-alt">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <span class="am-badge-soft am-badge-info mb-2">Capabilities</span>
+      <h2 class="fw-bold">Complete Agricultural Market Intelligence Stack</h2>
+      <p class="text-muted-am mx-auto" style="max-width:660px;">
+        Built for Farmers, Agricultural Traders, and Data Administrators with role-based permissions and verifiable statistical formulas.
+      </p>
+    </div>
+
+    <div class="row g-4 am-stagger">
+      {% set features = [
+        ("bi-funnel-fill", "Regex Standardization", "Normalizes English, Hindi, and Gujarati crop aliases, grades (FAQ, Grade-A), and mixed weight units."),
+        ("bi-hdd-stack-fill", "Partitioned Parquet", "Append-only Hive-partitioned storage with deterministic deduplication and perf_counter benchmarks."),
+        ("bi-truck", "Transport Cost Model", "Computes per-quintal freight from road distance, vehicle capacity, tolls, and optional handling/spoilage."),
+        ("bi-grid-3x3-gap-fill", "NumPy Arbitrage Matrix", "Vectorized pairwise profit matrix across all mandis with interactive Plotly heatmaps."),
+        ("bi-activity", "Volatility & Arrivals", "Log-return rolling volatility and Cov/Var arrival-price elasticity regression slope."),
+        ("bi-graph-up-arrow", "Walk-Forward ML", "Naive, Moving Average, Ridge, Random Forest, and ARIMA evaluated strictly without future leakage.")
+      ] %}
+      {% for icon, title, desc in features %}
+      <div class="col-md-6 col-lg-4" data-aos="fade-up">
+        <div class="am-card am-hover-lift h-100">
+          <div class="am-kpi-icon mb-3"><i class="bi {{ icon }}"></i></div>
+          <h5 class="fw-bold">{{ title }}</h5>
+          <p class="text-muted-am small mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="mt-5" data-aos="fade-up">
+      <h4 class="fw-bold text-center mb-4">20 Tracked Commodities Across 6 Categories</h4>
+      <div class="swiper am-category-swiper">
+        <div class="swiper-wrapper">
+          {% for cat in categories %}
+          <div class="swiper-slide">
+            <div class="am-card text-center py-4 am-hover-lift">
+              <div class="am-kpi-icon mx-auto mb-2"><i class="bi bi-flower1"></i></div>
+              <h6 class="fw-bold mb-1">{{ cat.name }}</h6>
+              <p class="small text-muted-am mb-0">{{ cat.description }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="swiper-pagination mt-3 position-relative"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Interactive Dashboard Preview & 9. Market Comparison & 10. Arbitrage Calculator Preview -->
+<section id="market-overview" class="am-section">
+  <div class="container">
+    <div class="row g-4 align-items-center mb-5">
+      <div class="col-lg-5" data-aos="fade-right">
+        <span class="am-badge-soft am-badge-success mb-2">Interactive Arbitrage Preview</span>
+        <h2 class="fw-bold mb-3">Verify Net Margin Before Moving Produce</h2>
+        <p class="text-muted-am">
+          Try the academic arbitrage formula directly below using the verified baseline case (₹2,000 source, ₹2,700 destination, ₹250 freight = 22.50% net margin) or adjust values to explore sensitivity.
+        </p>
+        <div class="am-card mt-3">
+          <div class="row g-2">
+            <div class="col-4">
+              <label class="form-label small fw-semibold" for="lpSrcPrice">Source (₹/qtl)</label>
+              <input id="lpSrcPrice" type="number" class="form-control form-control-sm" value="2000" min="1" />
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold" for="lpDstPrice">Dest (₹/qtl)</label>
+              <input id="lpDstPrice" type="number" class="form-control form-control-sm" value="2700" min="1" />
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold" for="lpFreight">Freight (₹/qtl)</label>
+              <input id="lpFreight" type="number" class="form-control form-control-sm" value="250" min="0" />
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+            <div>
+              <div class="small text-muted-am">Estimated Net Advantage</div>
+              <div id="lpNetAdv" class="fw-bold fs-5 tabular-nums text-success">₹450.00 / qtl</div>
+            </div>
+            <div class="text-end">
+              <div class="small text-muted-am">Net Arbitrage Margin</div>
+              <div id="lpNetPct" class="fw-bold fs-5 tabular-nums text-primary">22.50%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-7" data-aos="fade-left">
+        <div class="am-card">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0">Market Comparison Snapshot (Latest Demo Modal Prices)</h5>
+            <span class="am-badge-soft am-badge-warning">Demo Data</span>
+          </div>
+          <div id="landingComparisonChart" style="height:290px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 11. Volatility & 12. Forecasting Intro -->
+    <div class="row g-4" data-aos="fade-up">
+      <div class="col-md-6">
+        <div class="am-card h-100">
+          <h5 class="fw-bold"><i class="bi bi-activity text-warning me-2"></i>Price Volatility Analytics</h5>
+          <p class="small text-muted-am mb-0">
+            Measures 7-day, 14-day, 30-day, and 90-day annualized/windowed volatility via daily logarithmic returns <code>ln(P<sub>t</sub>/P<sub>t-1</sub>) × √W</code>, flagging sharp spikes and missing reporting dates explicitly.
+          </p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="am-card h-100">
+          <h5 class="fw-bold"><i class="bi bi-cpu text-primary me-2"></i>Walk-Forward Price Forecasting</h5>
+          <p class="small text-muted-am mb-0">
+            Compares Naive, Moving Average, L2 Linear Regression, Random Forest, and ARIMA over 1-day, 3-day, and 7-day horizons using chronological splits and directional accuracy evaluation.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13. How It Works & 14. Data Sources -->
+<section id="how-it-works" class="am-section am-section-alt">
+  <div class="container">
+    <div class="text-center mb-5" data-aos="fade-up">
+      <h2 class="fw-bold">How AgriMandi Intelligence Works</h2>
+    </div>
+    <div class="row g-4 mb-5">
+      {% set steps = [
+        ("1", "Collect & Import", "Ingests permitted APMC HTML tables, Open Data APIs, or validated CSV/Excel sheets."),
+        ("2", "Regex Clean & Validate", "Standardizes regional crop spellings, grades, and units while quarantining invalid rows."),
+        ("3", "Partitioned Parquet", "Appends deduplicated time-series batches into year/month Hive partitions."),
+        ("4", "Analyze & Decide", "Evaluates net arbitrage margins, volatility risk, arrival elasticity, and ML forecasts.")
+      ] %}
+      {% for num, stitle, sdesc in steps %}
+      <div class="col-md-6 col-lg-3" data-aos="fade-up">
+        <div class="am-card h-100 text-center">
+          <div class="am-step-badge mx-auto mb-3">{{ num }}</div>
+          <h6 class="fw-bold">{{ stitle }}</h6>
+          <p class="small text-muted-am mb-0">{{ sdesc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="am-card" data-aos="fade-up">
+      <h5 class="fw-bold mb-3">Data Source Transparency &amp; Provenance</h5>
+      <p class="small text-muted-am mb-2">
+        AgriMandi Intelligence supports AGMARKNET (<code>agmarknet.gov.in</code>), data.gov.in Open Data API, CEDA Ashoka Agmarknet API, and permitted regional APMC portals. When external keys are omitted or offline, the platform runs in an explicitly labelled <strong>Demonstration Mode (seed=42)</strong>.
+      </p>
+      <div class="small text-muted-am">
+        <strong>Note:</strong> Published modal prices are historical/demonstration records, not live exchange quotes. No testimonials or unverified usage claims are fabricated.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 15. FAQ & 16. Contact Form -->
+<section id="contact" class="am-section">
+  <div class="container">
+    <div class="row g-5">
+      <div class="col-lg-6" data-aos="fade-up">
+        <h3 class="fw-bold mb-3">Frequently Asked Questions</h3>
+        <div class="accordion" id="landingFaq">
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                Are estimated arbitrage margins guaranteed profits?
+              </button>
+            </h2>
+            <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#landingFaq">
+              <div class="accordion-body small text-muted-am">
+                No. Margins are analytical estimates computed from historical/published modal prices and freight assumptions. Actual market auction prices, quality deductions, and transit conditions vary.
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                How are synthetic demonstration records separated from real APMC records?
+              </button>
+            </h2>
+            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#landingFaq">
+              <div class="accordion-body small text-muted-am">
+                Synthetic data is stored under <code>data/processed/demo/</code> with <code>data_mode="demo"</code>, completely isolated from <code>data/processed/real/</code>.
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                What roles exist in the platform?
+              </button>
+            </h2>
+            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#landingFaq">
+              <div class="accordion-body small text-muted-am">
+                Farmers and Traders can register publicly. Trader accounts unlock multi-market arbitrage matrices and arrival-price elasticity analytics. Administrator accounts can only be provisioned via the local CLI script.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6" data-aos="fade-up" data-aos-delay="100">
+        <div class="am-card">
+          <h3 class="fw-bold mb-3">Contact &amp; Feedback</h3>
+          <form id="landingContactForm">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="cName">Your Name</label>
+                <input id="cName" type="text" class="form-control" required minlength="2" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold" for="cEmail">Email Address</label>
+                <input id="cEmail" type="email" class="form-control" required />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold" for="cSubject">Subject</label>
+                <input id="cSubject" type="text" class="form-control" required minlength="3" />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold" for="cMessage">Message</label>
+                <textarea id="cMessage" rows="3" class="form-control" required minlength="10"></textarea>
+              </div>
+              <div class="col-12">
+                <button id="cSubmitBtn" type="submit" class="btn btn-primary w-100">Send Inquiry</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 17. CTA & Footer -->
+<section class="py-5 text-center text-white" style="background: linear-gradient(125deg, #15803D, #0D1726);">
+  <div class="container">
+    <h2 class="fw-bold mb-2">Ready to Analyze Agricultural Markets?</h2>
+    <p class="opacity-75 mb-4">Explore transparent mandi prices, freight-adjusted spreads, and forecasting models.</p>
+    <a href="{{ '/dashboard' if user else '/register' }}" class="btn btn-light btn-lg fw-bold text-success px-4">
+      {{ 'Launch Dashboard' if user else 'Create Free Account' }}
+    </a>
+  </div>
+</section>
+
+<footer class="am-footer">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <img src="/static/images/branding/logo-dark.svg" alt="AgriMandi Intelligence" height="36" class="mb-3" />
+        <p class="small">Agricultural Mandi Price Volatility &amp; Arbitrage Analyzer. Smarter Markets. Better Decisions.</p>
+      </div>
+      <div class="col-6 col-lg-3">
+        <h6 class="text-white fw-bold">Platform</h6>
+        <ul class="list-unstyled small d-grid gap-1">
+          <li><a href="/prices">Mandi Prices</a></li>
+          <li><a href="/arbitrage">Arbitrage Analyzer</a></li>
+          <li><a href="/volatility">Price Volatility</a></li>
+          <li><a href="/forecast">Price Forecasting</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-lg-4">
+        <h6 class="text-white fw-bold">Documentation &amp; Access</h6>
+        <ul class="list-unstyled small d-grid gap-1">
+          <li><a href="/login">Sign In</a></li>
+          <li><a href="/register">Register (Farmer / Trader)</a></li>
+          <li><a href="/docs">REST API Swagger Docs</a></li>
+        </ul>
+      </div>
+    </div>
+    <hr class="border-secondary opacity-25 my-4" />
+    <div class="small d-flex flex-wrap justify-content-between gap-2">
+      <span>&copy; 2026 AgriMandi Intelligence. Academic &amp; Analytical Software.</span>
+      <span>Built with FastAPI, Apache Parquet, NumPy &amp; Plotly.js</span>
+    </div>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="/static/vendor/swiper/swiper-bundle.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // Swiper Category Carousel
+  if (typeof Swiper !== "undefined") {
+    new Swiper(".am-category-swiper", {
+      slidesPerView: 1.2,
+      spaceBetween: 16,
+      pagination: { el: ".swiper-pagination", clickable: true },
+      breakpoints: {
+        640: { slidesPerView: 2.2 },
+        992: { slidesPerView: 3.5 },
+      },
+    });
+  }
+
+  // Landing Hero Plotly Preview from backend summary
+  const heroDates = {{ hero_series.dates | tojson }};
+  const heroPrices = {{ hero_series.prices | tojson }};
+  if (heroDates.length) {
+    window.AgriCharts.render("landingHeroChart", [
+      {
+        x: heroDates,
+        y: heroPrices,
+        type: "scatter",
+        mode: "lines",
+        fill: "tozeroy",
+        line: { color: "#15803D", width: 2.6 },
+        fillcolor: "rgba(34, 197, 94, 0.14)",
+        name: "Onion Modal Price",
+      },
+    ], { margin: { t: 10, r: 10, b: 32, l: 48 } });
+  }
+
+  const cmpMarkets = {{ comparison_preview.markets | tojson }};
+  const cmpPrices = {{ comparison_preview.prices | tojson }};
+  if (cmpMarkets.length) {
+    window.AgriCharts.render("landingComparisonChart", [
+      {
+        x: cmpMarkets,
+        y: cmpPrices,
+        type: "bar",
+        marker: { color: "#10B981", borderRadius: 6 },
+        name: "Latest Modal Price",
+      },
+    ], { margin: { t: 14, r: 14, b: 64, l: 52 } });
+  }
+
+  // Interactive Arbitrage Preview
+  function updateArbitragePreview() {
+    const src = parseFloat(document.getElementById("lpSrcPrice").value) || 0;
+    const dst = parseFloat(document.getElementById("lpDstPrice").value) || 0;
+    const frt = parseFloat(document.getElementById("lpFreight").value) || 0;
+    const advEl = document.getElementById("lpNetAdv");
+    const pctEl = document.getElementById("lpNetPct");
+    if (src <= 0) {
+      advEl.textContent = "—";
+      pctEl.textContent = "—";
+      return;
+    }
+    const adv = dst - src - frt;
+    const pct = (adv / src) * 100;
+    advEl.textContent = `₹${adv.toFixed(2)} / qtl`;
+    pctEl.textContent = `${pct.toFixed(2)}%`;
+    pctEl.className = "fw-bold fs-5 tabular-nums " + (pct > 12 ? "text-success" : pct > 0 ? "text-primary" : "text-danger");
+  }
+  ["lpSrcPrice", "lpDstPrice", "lpFreight"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", updateArbitragePreview);
+  });
+
+  // Contact form AJAX
+  document.getElementById("landingContactForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("cSubmitBtn");
+    btn.disabled = true;
+    try {
+      const res = await window.AgriAPI.request("/api/v1/contact", {
+        method: "POST",
+        body: JSON.stringify({
+          name: document.getElementById("cName").value,
+          email: document.getElementById("cEmail").value,
+          subject: document.getElementById("cSubject").value,
+          message: document.getElementById("cMessage").value,
+        }),
+      });
+      window.AgriAPI.toast(res.message, "success");
+      e.target.reset();
+    } catch (err) {
+      window.AgriAPI.toast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}

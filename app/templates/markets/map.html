@@ -1,0 +1,129 @@
+{% extends "app_shell.html" %}
+{% block title %}Mandi Map{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" />
+<link rel="stylesheet" href="/static/vendor/leaflet/MarkerCluster.css" />
+<link rel="stylesheet" href="/static/vendor/leaflet/MarkerCluster.Default.css" />
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Geographical APMC Mandi Map</h4>
+    <p class="small text-muted-am mb-0">Interactive Leaflet map with OpenStreetMap tiles (graceful fallback if offline), commodity price popups, and corridor distance lookup.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <select id="mapCommFilter" class="form-select form-select-sm" style="width:auto;">
+      <option value="">All Commodities</option>
+      {% for c in commodities %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+    </select>
+    <select id="mapStateFilter" class="form-select form-select-sm" style="width:auto;">
+      <option value="">All States</option>
+      {% for s in states %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
+    </select>
+    <select id="mapRouteSrc" class="form-select form-select-sm" style="width:auto;">
+      {% for m in mandis %}<option value="{{ m.id }}" {% if m.name == 'Lasalgaon APMC' %}selected{% endif %}>From: {{ m.name }}</option>{% endfor %}
+    </select>
+    <select id="mapRouteDst" class="form-select form-select-sm" style="width:auto;">
+      {% for m in mandis %}<option value="{{ m.id }}" {% if m.name == 'Ahmedabad APMC' %}selected{% endif %}>To: {{ m.name }}</option>{% endfor %}
+    </select>
+    <button id="mapRouteBtn" class="btn btn-sm btn-primary">Show Corridor</button>
+  </div>
+</div>
+
+<div id="mapOfflineAlert" class="alert alert-warning small d-none">
+  Map tiles could not be loaded (offline or blocked). Market markers and route distance calculations remain active on the canvas.
+</div>
+
+<div class="am-card p-2">
+  <div id="mandiLeafletMap" style="height:520px; border-radius:12px; background:var(--am-surface-alt);"></div>
+</div>
+<div id="mapRouteInfo" class="small text-muted-am mt-2"></div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<script src="/static/vendor/leaflet/leaflet.markercluster.js"></script>
+<script>
+const allMandis = {{ mandis_json | tojson }};
+let mapInst = null;
+let clusterGroup = null;
+let routeLayer = null;
+let latestPriceByMandi = {};
+
+async function loadCommodityPricesForMap(comm) {
+  latestPriceByMandi = {};
+  if (!comm) return;
+  try {
+    const res = await window.AgriAPI.request(`/api/v1/prices/latest?commodity=${encodeURIComponent(comm)}&limit=100`);
+    (res.items || []).forEach((r) => {
+      latestPriceByMandi[r.market_name] = r;
+    });
+  } catch (_) {}
+}
+
+async function renderMarkers() {
+  if (!mapInst || !clusterGroup) return;
+  const stateFilter = document.getElementById("mapStateFilter").value;
+  const commFilter = document.getElementById("mapCommFilter").value;
+  await loadCommodityPricesForMap(commFilter);
+
+  clusterGroup.clearLayers();
+  let filtered = stateFilter ? allMandis.filter((m) => m.state === stateFilter) : allMandis;
+  if (commFilter) {
+    filtered = filtered.filter((m) => latestPriceByMandi[m.name]);
+  }
+  filtered.forEach((m) => {
+    if (m.latitude == null || m.longitude == null) return;
+    const pInfo = latestPriceByMandi[m.name];
+    const priceHtml = pInfo
+      ? `<div class="mt-1 fw-bold text-success">${window.AgriAPI.escapeHtml(commFilter)}: ₹${Number(pInfo.modal_price).toLocaleString("en-IN")}/qtl (${window.AgriAPI.escapeHtml(pInfo.reporting_date)})</div>`
+      : "";
+    const marker = L.marker([m.latitude, m.longitude]);
+    marker.bindPopup(`
+      <strong>${window.AgriAPI.escapeHtml(m.name)}</strong><br/>
+      ${window.AgriAPI.escapeHtml(m.district)}, ${window.AgriAPI.escapeHtml(m.state)}<br/>
+      <small>Coords: ${m.coordinates_verified ? "Verified" : "Approx. Demo"}</small>
+      ${priceHtml}
+      <div class="mt-1"><a href="/markets/${encodeURIComponent(m.market_code)}">Open Market Profile</a></div>
+    `);
+    clusterGroup.addLayer(marker);
+  });
+}
+
+async function drawRoute() {
+  const sId = parseInt(document.getElementById("mapRouteSrc").value, 10);
+  const dId = parseInt(document.getElementById("mapRouteDst").value, 10);
+  const src = allMandis.find((m) => m.id === sId);
+  const dst = allMandis.find((m) => m.id === dId);
+  if (!src || !dst) return;
+  if (routeLayer) mapInst.removeLayer(routeLayer);
+  routeLayer = L.polyline([[src.latitude, src.longitude], [dst.latitude, dst.longitude]], {
+    color: "#15803D", weight: 3.5, dashArray: "6 6"
+  }).addTo(mapInst);
+  mapInst.fitBounds(routeLayer.getBounds().pad(0.25));
+  const res = await window.AgriAPI.request(`/api/v1/transport/distance?source_mandi_id=${sId}&destination_mandi_id=${dId}`);
+  document.getElementById("mapRouteInfo").textContent =
+    `Corridor: ${src.name} → ${dst.name} | Road Distance: ${res.distance_km ?? "Unavailable"} km (${res.source}) | Est. Transit: ${res.estimated_hours ?? "—"} hrs`;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof L === "undefined") return;
+  mapInst = L.map("mandiLeafletMap").setView([22.9734, 76.5], 5);
+  const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 18,
+  });
+  tiles.on("tileerror", () => {
+    document.getElementById("mapOfflineAlert").classList.remove("d-none");
+  });
+  tiles.addTo(mapInst);
+  clusterGroup = L.markerClusterGroup();
+  mapInst.addLayer(clusterGroup);
+  renderMarkers();
+  document.getElementById("mapStateFilter").addEventListener("change", renderMarkers);
+  document.getElementById("mapCommFilter").addEventListener("change", renderMarkers);
+  document.getElementById("mapRouteBtn").addEventListener("click", drawRoute);
+});
+</script>
+{% endblock %}

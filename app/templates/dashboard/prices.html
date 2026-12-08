@@ -1,0 +1,344 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import disclaimer_banner %}
+{% block title %}Mandi Prices{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Mandi Price Explorer</h4>
+    <p class="small text-muted-am mb-0">Searchable historical and latest published wholesale mandi quotations.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <div class="btn-group btn-group-sm" role="group" aria-label="Unit toggle">
+      <button type="button" class="btn btn-outline-primary active" id="unitQtlBtn">INR / Quintal</button>
+      <button type="button" class="btn btn-outline-primary" id="unitKgBtn">INR / Kg</button>
+    </div>
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+        <i class="bi bi-layout-three-columns me-1"></i>Columns
+      </button>
+      <div class="dropdown-menu dropdown-menu-end p-2 small" style="min-width:190px;" id="colVisMenu">
+        <label class="dropdown-item d-flex gap-2"><input type="checkbox" class="col-toggle" data-col="category" checked /> Category</label>
+        <label class="dropdown-item d-flex gap-2"><input type="checkbox" class="col-toggle" data-col="district" checked /> District</label>
+        <label class="dropdown-item d-flex gap-2"><input type="checkbox" class="col-toggle" data-col="variety" checked /> Variety</label>
+        <label class="dropdown-item d-flex gap-2"><input type="checkbox" class="col-toggle" data-col="source" checked /> Data Source</label>
+        <label class="dropdown-item d-flex gap-2"><input type="checkbox" class="col-toggle" data-col="freshness" checked /> Freshness</label>
+      </div>
+    </div>
+    <a id="exportCsvBtn" href="/api/v1/reports/export?report_type=mandi_prices&fmt=csv" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv me-1"></i>CSV</a>
+    <a id="exportXlsxBtn" href="/api/v1/reports/export?report_type=mandi_prices&fmt=xlsx" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-excel me-1"></i>Excel</a>
+    <a id="exportPdfBtn" href="/api/v1/reports/export?report_type=mandi_prices&fmt=pdf" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+  </div>
+</div>
+
+{{ disclaimer_banner() }}
+
+<!-- Filters Panel -->
+<div class="am-card mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="pfSearch">Search</label>
+      <input id="pfSearch" type="search" class="form-control form-control-sm" value="{{ initial_search | default('') }}" placeholder="Commodity, mandi, variety..." />
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="pfCommodity">Commodity</label>
+      <select id="pfCommodity" class="form-select form-select-sm">
+        <option value="">All Commodities</option>
+        {% for c in commodities %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="pfState">State</label>
+      <select id="pfState" class="form-select form-select-sm">
+        <option value="">All States</option>
+        {% for s in states %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="pfDistrict">District</label>
+      <select id="pfDistrict" class="form-select form-select-sm">
+        <option value="">All Districts</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="pfStartDate">Date Range</label>
+      <div class="d-flex gap-1">
+        <input id="pfStartDate" type="text" class="form-control form-control-sm" placeholder="Start date" />
+        <input id="pfEndDate" type="text" class="form-control form-control-sm" placeholder="End date" />
+      </div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="pfVariety">Variety</label>
+      <select id="pfVariety" class="form-select form-select-sm">
+        <option value="">All Varieties</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="pfGrade">Grade</label>
+      <select id="pfGrade" class="form-select form-select-sm">
+        <option value="">All Grades</option>
+        <option value="FAQ">FAQ</option>
+        <option value="Grade-A">Grade-A</option>
+        <option value="Medium">Medium</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="pfSource">Data Source</label>
+      <select id="pfSource" class="form-select form-select-sm">
+        <option value="">All Sources</option>
+      </select>
+    </div>
+    <div class="col-md-5 d-flex justify-content-end gap-2">
+      <button id="pfApplyBtn" class="btn btn-sm btn-primary">Apply Filters</button>
+      <button id="pfResetBtn" class="btn btn-sm btn-outline-secondary">Reset</button>
+    </div>
+  </div>
+  <div class="small text-muted-am mt-2" id="pricesTotalInfo">Loading records...</div>
+</div>
+
+<!-- Prices Table -->
+<div class="am-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small mb-0" id="pricesTable">
+      <thead>
+        <tr>
+          <th class="sortable" data-sort="commodity_name">Commodity</th>
+          <th data-col-key="category">Category</th>
+          <th class="sortable" data-sort="state">State</th>
+          <th data-col-key="district">District</th>
+          <th class="sortable" data-sort="market_name">Mandi</th>
+          <th data-col-key="variety">Variety</th>
+          <th>Grade</th>
+          <th class="text-end sortable" data-sort="min_price">Min</th>
+          <th class="text-end sortable" data-sort="max_price">Max</th>
+          <th class="text-end sortable" data-sort="modal_price">Modal</th>
+          <th class="text-end">Change</th>
+          <th class="text-end sortable" data-sort="arrival_quantity">Arrival (qtl)</th>
+          <th class="sortable" data-sort="reporting_date">Date</th>
+          <th data-col-key="source">Source</th>
+          <th data-col-key="freshness">Freshness</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="pricesTableBody"></tbody>
+    </table>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center mt-3">
+    <button id="prevPageBtn" class="btn btn-sm btn-outline-secondary">Previous</button>
+    <span id="pageIndicator" class="small fw-semibold">Page 1</span>
+    <button id="nextPageBtn" class="btn btn-sm btn-outline-secondary">Next</button>
+  </div>
+</div>
+
+<!-- Historical Modal -->
+<div class="modal fade" id="rowHistoryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="rowHistoryTitle">Historical Price Trend</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="rowHistoryChart" style="height:330px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+let currentPage = 1;
+let unitMode = "qtl";
+let sortBy = "reporting_date";
+let sortDir = "desc";
+
+function applyColumnVisibility() {
+  document.querySelectorAll(".col-toggle").forEach((cb) => {
+    const key = cb.dataset.col;
+    const show = cb.checked;
+    document.querySelectorAll(`[data-col-key="${key}"]`).forEach((cell) => {
+      cell.classList.toggle("d-none", !show);
+    });
+  });
+}
+
+function buildQueryParams() {
+  const p = new URLSearchParams();
+  const s = document.getElementById("pfSearch").value.trim();
+  const c = document.getElementById("pfCommodity").value;
+  const st = document.getElementById("pfState").value;
+  const dt = document.getElementById("pfDistrict").value;
+  const vr = document.getElementById("pfVariety").value;
+  const gr = document.getElementById("pfGrade").value;
+  const sr = document.getElementById("pfSource").value;
+  const sd = document.getElementById("pfStartDate").value;
+  const ed = document.getElementById("pfEndDate").value;
+  if (s) p.set("search", s);
+  if (c) p.set("commodity", c);
+  if (st) p.set("state", st);
+  if (dt) p.set("district", dt);
+  if (vr) p.set("variety", vr);
+  if (gr) p.set("grade", gr);
+  if (sr) p.set("source", sr);
+  if (sd) p.set("start_date", sd);
+  if (ed) p.set("end_date", ed);
+  p.set("sort_by", sortBy);
+  p.set("sort_dir", sortDir);
+  p.set("page", currentPage);
+  p.set("page_size", "25");
+
+  ["Csv", "Xlsx", "Pdf"].forEach((fmt) => {
+    const el = document.getElementById(`export${fmt}Btn`);
+    if (el) {
+      const ep = new URLSearchParams();
+      ep.set("report_type", "mandi_prices");
+      ep.set("fmt", fmt.toLowerCase());
+      if (c) ep.set("commodity", c);
+      if (st) ep.set("state", st);
+      el.href = `/api/v1/reports/export?${ep.toString()}`;
+    }
+  });
+  return p;
+}
+
+async function loadFilterOptions() {
+  try {
+    const opts = await window.AgriAPI.request("/api/v1/prices/filters");
+    const fill = (id, vals, defLabel) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = `<option value="">${defLabel}</option>` +
+        (vals || []).map((v) => `<option value="${window.AgriAPI.escapeHtml(v)}">${window.AgriAPI.escapeHtml(v)}</option>`).join("");
+    };
+    fill("pfDistrict", opts.districts, "All Districts");
+    fill("pfVariety", opts.varieties, "All Varieties");
+    fill("pfSource", opts.sources, "All Sources");
+  } catch (_) {}
+}
+
+async function fetchPrices() {
+  try {
+    const res = await window.AgriAPI.request(`/api/v1/prices?${buildQueryParams().toString()}`);
+    const esc = window.AgriAPI.escapeHtml;
+    const div = unitMode === "kg" ? 100.0 : 1.0;
+    const tbody = document.getElementById("pricesTableBody");
+
+    if (!res.items.length) {
+      tbody.innerHTML = '<tr><td colspan="16" class="text-center py-4 text-muted-am">No mandi records matched your filter selection.</td></tr>';
+    } else {
+      tbody.innerHTML = res.items.map((r) => {
+        const chg = r.daily_change_pct || 0;
+        const chgCls = chg > 0 ? "text-success" : chg < 0 ? "text-danger" : "text-muted-am";
+        const chgPrefix = chg > 0 ? "+" : "";
+        return `
+        <tr>
+          <td><a href="/commodities/${encodeURIComponent(r.commodity_name)}" class="fw-semibold">${esc(r.commodity_name)}</a></td>
+          <td data-col-key="category">${esc(r.category)}</td>
+          <td>${esc(r.state)}</td>
+          <td data-col-key="district">${esc(r.district)}</td>
+          <td>${esc(r.market_name)}</td>
+          <td data-col-key="variety">${esc(r.variety)}</td>
+          <td><span class="badge bg-secondary-subtle text-body">${esc(r.grade)}</span></td>
+          <td class="text-end num">₹${(r.min_price / div).toFixed(2)}</td>
+          <td class="text-end num">₹${(r.max_price / div).toFixed(2)}</td>
+          <td class="text-end num fw-bold text-primary">₹${(r.modal_price / div).toFixed(2)}</td>
+          <td class="text-end num fw-semibold ${chgCls}">${chgPrefix}${chg.toFixed(2)}%</td>
+          <td class="text-end num">${r.arrival_quantity ?? "—"}</td>
+          <td>${esc(r.reporting_date)}</td>
+          <td data-col-key="source" class="text-truncate" style="max-width:130px;">${esc(r.source_name)}</td>
+          <td data-col-key="freshness"><span class="am-badge-soft ${r.freshness_days <= 2 ? 'am-badge-success' : 'am-badge-warning'}">${r.freshness_days}d ago</span></td>
+          <td class="text-nowrap">
+            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" title="View History" onclick="viewRowHistory('${esc(r.commodity_name)}','${esc(r.market_name)}')">
+              <i class="bi bi-clock-history"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" title="Add to Watchlist" onclick="addToWatchlist('${esc(r.commodity_name)}','${esc(r.market_name)}','${esc(r.state)}')">
+              <i class="bi bi-bookmark-plus"></i>
+            </button>
+          </td>
+        </tr>`;
+      }).join("");
+      applyColumnVisibility();
+    }
+    const maxPages = Math.max(1, Math.ceil(res.total / res.page_size));
+    document.getElementById("pricesTotalInfo").textContent = `Showing ${res.items.length} of ${res.total.toLocaleString("en-IN")} records (${res.data_mode} mode)`;
+    document.getElementById("pageIndicator").textContent = `Page ${currentPage} of ${maxPages}`;
+    document.getElementById("prevPageBtn").disabled = currentPage <= 1;
+    document.getElementById("nextPageBtn").disabled = currentPage >= maxPages;
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+}
+
+window.viewRowHistory = async function (commodity, market) {
+  document.getElementById("rowHistoryTitle").textContent = `${commodity} — ${market} Price History`;
+  const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById("rowHistoryModal"));
+  modal.show();
+  try {
+    const res = await window.AgriAPI.request(`/api/v1/prices/history?commodity=${encodeURIComponent(commodity)}&market=${encodeURIComponent(market)}`);
+    const s = res.series || [];
+    window.AgriCharts.render("rowHistoryChart", [
+      { x: s.map((x) => x.date), y: s.map((x) => x.modal_price), type: "scatter", mode: "lines", name: "Modal (₹/qtl)", line: { color: "#15803D", width: 2.3 } },
+      { x: s.map((x) => x.date), y: s.map((x) => x.min_price), type: "scatter", mode: "lines", name: "Min", line: { color: "#94A3B8", dash: "dot" } },
+      { x: s.map((x) => x.date), y: s.map((x) => x.max_price), type: "scatter", mode: "lines", name: "Max", line: { color: "#22C55E", dash: "dot" } },
+    ]);
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+};
+
+window.addToWatchlist = async function (commodity, market, state) {
+  try {
+    await window.AgriAPI.request("/api/v1/watchlist", {
+      method: "POST",
+      body: JSON.stringify({ commodity_name: commodity, market_name: market, state_name: state }),
+    });
+    window.AgriAPI.toast(`Added ${commodity} (${market}) to Watchlist.`, "success");
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof flatpickr !== "undefined") {
+    flatpickr("#pfStartDate", { dateFormat: "Y-m-d" });
+    flatpickr("#pfEndDate", { dateFormat: "Y-m-d" });
+  }
+  loadFilterOptions();
+  fetchPrices();
+  document.getElementById("pfApplyBtn").addEventListener("click", () => { currentPage = 1; fetchPrices(); });
+  document.getElementById("pfResetBtn").addEventListener("click", () => {
+    ["pfSearch", "pfCommodity", "pfState", "pfDistrict", "pfVariety", "pfGrade", "pfSource", "pfStartDate", "pfEndDate"].forEach((id) => {
+      document.getElementById(id).value = "";
+    });
+    currentPage = 1;
+    fetchPrices();
+  });
+  document.querySelectorAll(".col-toggle").forEach((cb) => cb.addEventListener("change", applyColumnVisibility));
+  document.getElementById("prevPageBtn").addEventListener("click", () => { if (currentPage > 1) { currentPage--; fetchPrices(); } });
+  document.getElementById("nextPageBtn").addEventListener("click", () => { currentPage++; fetchPrices(); });
+  document.getElementById("unitQtlBtn").addEventListener("click", () => {
+    unitMode = "qtl";
+    document.getElementById("unitQtlBtn").classList.add("active");
+    document.getElementById("unitKgBtn").classList.remove("active");
+    fetchPrices();
+  });
+  document.getElementById("unitKgBtn").addEventListener("click", () => {
+    unitMode = "kg";
+    document.getElementById("unitKgBtn").classList.add("active");
+    document.getElementById("unitQtlBtn").classList.remove("active");
+    fetchPrices();
+  });
+  document.querySelectorAll("th.sortable").forEach((th) => {
+    th.style.cursor = "pointer";
+    th.addEventListener("click", () => {
+      const col = th.getAttribute("data-sort");
+      sortDir = sortBy === col && sortDir === "desc" ? "asc" : "desc";
+      sortBy = col;
+      fetchPrices();
+    });
+  });
+});
+</script>
+{% endblock %}

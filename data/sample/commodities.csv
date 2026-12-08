@@ -1,0 +1,21 @@
+commodity_id,commodity_name,category,default_unit,spoilage_risk_pct_per_day,shelf_life_days,hindi_name,gujarati_name
+CMD-ONN,Onion,Vegetables,Quintal,1.4,21,प्याज,ડુંગળી
+CMD-POT,Potato,Vegetables,Quintal,0.9,35,आलू,બટાકા
+CMD-TOM,Tomato,Vegetables,Quintal,3.2,7,टमाटर,ટામેટા
+CMD-WHT,Wheat,Cereals,Quintal,0.1,180,गेहूँ,ઘઉં
+CMD-RIC,Rice,Cereals,Quintal,0.1,180,चावल,ચોખા
+CMD-COT,Cotton,Commercial Crops,Quintal,0.15,150,कपास,કપાસ
+CMD-GRD,Groundnut,Oilseeds,Quintal,0.25,120,मूंगफली,મગફળી
+CMD-CUM,Cumin,Spices,Quintal,0.15,180,जीरा,જીરું
+CMD-SOY,Soybean,Oilseeds,Quintal,0.2,150,सोयाबीन,સોયાબીન
+CMD-MAI,Maize,Cereals,Quintal,0.2,120,मक्का,મકાઈ
+CMD-BAJ,Bajra,Cereals,Quintal,0.15,150,बाजरा,બાજરી
+CMD-MUS,Mustard,Oilseeds,Quintal,0.15,180,सरसों,રાયડો
+CMD-GAR,Garlic,Vegetables,Quintal,0.6,60,लहसुन,લસણ
+CMD-TUR,Turmeric,Spices,Quintal,0.15,240,हल्दी,હળદર
+CMD-COR,Coriander,Spices,Quintal,0.2,180,धनिया,ધાણા
+CMD-CHL,Chilli,Spices,Quintal,0.4,90,लाल मिर्च,લાલ મરચું
+CMD-CHK,Chickpea,Pulses,Quintal,0.15,180,चना,ચણા
+CMD-SES,Sesame,Oilseeds,Quintal,0.2,150,तिल,તલ
+CMD-CAS,Castor,Oilseeds,Quintal,0.1,200,अरंडी,એરંડા
+CMD-PIG,Pigeon pea,Pulses,Quintal,0.15,180,तूर/अरहर,તુવેર

@@ -1,0 +1,99 @@
+/* Cards, KPI Widgets, Chart Boxes, Badges, Commodity Cards, and Empty States */
+.am-card {
+  background-color: var(--am-surface);
+  border: 1px solid var(--am-border);
+  border-radius: var(--am-radius-lg);
+  box-shadow: var(--am-shadow-xs);
+  padding: 1.25rem;
+  transition: transform var(--am-transition), box-shadow var(--am-transition), border-color var(--am-transition);
+}
+
+.am-kpi-card {
+  position: relative;
+  overflow: hidden;
+  padding: 1.15rem 1.25rem;
+}
+
+.am-kpi-card::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--am-primary), var(--am-emerald));
+  opacity: 0.75;
+}
+
+.am-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(21, 128, 61, 0.11);
+  color: var(--am-primary);
+  font-size: 1.25rem;
+}
+
+.am-kpi-value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.am-chart-box {
+  min-height: 330px;
+  width: 100%;
+}
+
+.am-commodity-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+}
+
+.am-commodity-card img {
+  width: 48px;
+  height: 48px;
+  transition: transform var(--am-transition);
+}
+
+.am-commodity-card:hover img {
+  transform: scale(1.08);
+}
+
+.am-badge-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.am-badge-success { background: rgba(22, 163, 74, 0.14); color: #16A34A; }
+.am-badge-warning { background: rgba(245, 158, 11, 0.16); color: #D97706; }
+.am-badge-danger  { background: rgba(239, 68, 68, 0.14); color: #EF4444; }
+.am-badge-info    { background: rgba(59, 130, 246, 0.14); color: #3B82F6; }
+
+.am-disclaimer-bar {
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-radius: var(--am-radius-md);
+  padding: 0.72rem 1rem;
+  font-size: 0.84rem;
+  color: var(--am-text);
+}
+
+.am-empty-state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+}
+
+.am-empty-state img {
+  max-width: 170px;
+  margin-bottom: 1rem;
+}

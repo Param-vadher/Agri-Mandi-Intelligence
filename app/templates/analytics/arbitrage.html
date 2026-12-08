@@ -1,0 +1,167 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import disclaimer_banner %}
+{% block title %}Arbitrage Analyzer{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Inter-Mandi Arbitrage Analyzer</h4>
+  <p class="small text-muted-am mb-0">Academic formula: <code>((Destination Modal Price − Source Modal Price − Freight/qtl) ÷ Source Modal Price) × 100</code></p>
+</div>
+{{ disclaimer_banner() }}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="am-card">
+      <h6 class="fw-bold mb-3">Scenario Inputs</h6>
+      <form id="arbForm" class="row g-2">
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="arbSrcPrice">Source Modal Price (₹/qtl)</label>
+          <input id="arbSrcPrice" type="number" step="1" min="1" class="form-control form-control-sm" value="2000" required />
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="arbDstPrice">Destination Modal Price (₹/qtl)</label>
+          <input id="arbDstPrice" type="number" step="1" min="1" class="form-control form-control-sm" value="2700" required />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="arbFreight">Freight (₹/qtl)</label>
+          <input id="arbFreight" type="number" step="1" min="0" class="form-control form-control-sm" value="250" required />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="arbQty">Quantity (qtl)</label>
+          <input id="arbQty" type="number" step="1" min="1" class="form-control form-control-sm" value="50" required />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="arbExtra">Other Costs (₹/qtl)</label>
+          <input id="arbExtra" type="number" step="1" min="0" class="form-control form-control-sm" value="65" />
+        </div>
+        <div class="col-12 mt-3">
+          <button type="submit" class="btn btn-primary w-100">Analyze Arbitrage Opportunity</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="am-card h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Calculated Academic vs Enhanced Estimate</h6>
+        <span id="arbClassBadge" class="am-badge-soft am-badge-success">—</span>
+      </div>
+      <div class="row g-3 text-center">
+        <div class="col-4">
+          <div class="small text-muted-am">Gross Spread</div>
+          <div id="arbGross" class="fs-5 fw-bold tabular-nums">—</div>
+        </div>
+        <div class="col-4">
+          <div class="small text-muted-am">Net Advantage / qtl</div>
+          <div id="arbNetQtl" class="fs-5 fw-bold tabular-nums text-success">—</div>
+        </div>
+        <div class="col-4">
+          <div class="small text-muted-am">Academic Net Margin</div>
+          <div id="arbNetPct" class="fs-5 fw-bold tabular-nums text-primary">—</div>
+        </div>
+        <div class="col-4">
+          <div class="small text-muted-am">Total Freight</div>
+          <div id="arbTotFreight" class="fw-bold tabular-nums">—</div>
+        </div>
+        <div class="col-4">
+          <div class="small text-muted-am">Total Net Advantage</div>
+          <div id="arbTotNet" class="fw-bold tabular-nums">—</div>
+        </div>
+        <div class="col-4">
+          <div class="small text-muted-am">Break-Even Dest Price</div>
+          <div id="arbBreakEven" class="fw-bold tabular-nums">—</div>
+        </div>
+      </div>
+      <hr />
+      <div class="small d-flex flex-wrap justify-content-between gap-2">
+        <span><strong>Enhanced Estimate (incl. other costs):</strong> <span id="arbEnhNet" class="fw-bold">—</span> (<span id="arbEnhPct">—</span>)</span>
+        <span class="text-muted-am">Academic Opportunity Threshold: &gt; 12.0%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Live Dataset Ranked Opportunities -->
+<div class="am-card">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h6 class="fw-bold mb-0">Dataset Arbitrage Opportunities</h6>
+    <div class="d-flex gap-2">
+      <select id="arbOppComm" class="form-select form-select-sm" style="width:auto;">
+        {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+      <button id="arbOppBtn" class="btn btn-sm btn-outline-primary">Refresh</button>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Source Mandi</th><th>Destination Mandi</th>
+          <th class="text-end">Source (₹)</th><th class="text-end">Dest (₹)</th>
+          <th class="text-end">Freight (₹)</th><th class="text-end">Net Adv (₹)</th>
+          <th class="text-end">Net Margin %</th><th>Classification</th>
+        </tr>
+      </thead>
+      <tbody id="arbOppBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function runArbitrage(e) {
+  if (e) e.preventDefault();
+  const res = await window.AgriAPI.request("/api/v1/arbitrage/calculate", {
+    method: "POST",
+    body: JSON.stringify({
+      source_modal_price: parseFloat(document.getElementById("arbSrcPrice").value),
+      destination_modal_price: parseFloat(document.getElementById("arbDstPrice").value),
+      freight_per_quintal: parseFloat(document.getElementById("arbFreight").value),
+      quantity_quintals: parseFloat(document.getElementById("arbQty").value),
+      additional_cost_per_quintal: parseFloat(document.getElementById("arbExtra").value) || 0,
+    }),
+  });
+  document.getElementById("arbGross").textContent = window.AgriAPI.formatINR(res.gross_price_spread);
+  document.getElementById("arbNetQtl").textContent = window.AgriAPI.formatINR(res.net_advantage_per_quintal);
+  document.getElementById("arbNetPct").textContent = res.net_margin_pct.toFixed(2) + "%";
+  document.getElementById("arbTotFreight").textContent = window.AgriAPI.formatINR(res.total_freight);
+  document.getElementById("arbTotNet").textContent = window.AgriAPI.formatINR(res.total_estimated_net_advantage);
+  document.getElementById("arbBreakEven").textContent = window.AgriAPI.formatINR(res.break_even_destination_price);
+
+  const badge = document.getElementById("arbClassBadge");
+  badge.textContent = res.classification.label;
+  badge.className = "am-badge-soft am-badge-" + res.classification.badge;
+
+  const enh = res.enhanced_estimate;
+  document.getElementById("arbEnhNet").textContent = window.AgriAPI.formatINR(enh.net_advantage_per_quintal) + "/qtl";
+  document.getElementById("arbEnhPct").textContent = enh.net_margin_pct.toFixed(2) + "%";
+}
+
+async function loadOpportunities() {
+  const comm = document.getElementById("arbOppComm").value;
+  const res = await window.AgriAPI.request(`/api/v1/arbitrage/opportunities?commodity=${encodeURIComponent(comm)}`);
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("arbOppBody").innerHTML = (res.opportunities || []).slice(0, 15).map((o) => `
+    <tr>
+      <td class="fw-semibold">${esc(o.source_mandi)}</td>
+      <td class="fw-semibold">${esc(o.destination_mandi)}</td>
+      <td class="text-end num">₹${o.source_price}</td>
+      <td class="text-end num">₹${o.destination_price}</td>
+      <td class="text-end num">₹${o.freight_per_quintal}</td>
+      <td class="text-end num fw-bold">₹${o.net_advantage_per_quintal}</td>
+      <td class="text-end num fw-bold">${o.net_margin_pct}%</td>
+      <td><span class="am-badge-soft am-badge-${o.classification.badge}">${esc(o.classification.label)}</span></td>
+    </tr>`).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("arbForm").addEventListener("submit", runArbitrage);
+  document.getElementById("arbOppBtn").addEventListener("click", loadOpportunities);
+  document.getElementById("arbOppComm").addEventListener("change", loadOpportunities);
+  runArbitrage();
+  loadOpportunities();
+});
+</script>
+{% endblock %}

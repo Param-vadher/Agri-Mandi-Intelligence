@@ -1,0 +1,34 @@
+{% extends "app_shell.html" %}
+{% block title %}Methodology{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Analytical &amp; Machine Learning Methodology</h4>
+  <p class="small text-muted-am mb-0">Formulas, assumptions, and architectural guarantees implemented in AgriMandi Intelligence.</p>
+</div>
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="am-card h-100">
+      <h6 class="fw-bold">1. Net Arbitrage Margin (%)</h6>
+      <p class="small text-muted-am"><code>((Destination Modal Price − Source Modal Price − Freight/qtl) ÷ Source Modal Price) × 100</code>. Opportunities exceeding 12% meet the academic opportunity threshold. Pure freight is kept separate from optional handling, packaging, commission, and spoilage charges.</p>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="am-card h-100">
+      <h6 class="fw-bold">2. Rolling Volatility (%)</h6>
+      <p class="small text-muted-am">Daily log return <code>ln(P<sub>t</sub> / P<sub>t-1</sub>)</code>; W-day rolling volatility is <code>StdDev(W returns) × √W × 100</code>. Risk categories (&lt;5% Low, 5–15% Moderate, &gt;15% High) are project-defined thresholds.</p>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="am-card h-100">
+      <h6 class="fw-bold">3. Arrival-Price Elasticity</h6>
+      <p class="small text-muted-am">Computed as <code>Cov(Arrival, Price) ÷ Var(Arrival)</code> (mathematically the OLS regression slope). Dimensionless log-log elasticity is reported separately.</p>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="am-card h-100">
+      <h6 class="fw-bold">4. Walk-Forward Forecasting</h6>
+      <p class="small text-muted-am">All features use strictly past observations (`lag_1`, `ma_7`, `vol_7`, `arrival_lag_1`, calendar sin/cos). Chronological walk-forward evaluation prevents future leakage.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

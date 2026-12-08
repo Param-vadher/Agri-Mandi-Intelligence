@@ -1,0 +1,77 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card %}
+{% block title %}Seasonal Analysis{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Seasonal Price &amp; Arrival Patterns</h4>
+    <p class="small text-muted-am mb-0">Monthly average modal prices, arrival seasonality, and anomaly flags.</p>
+  </div>
+  <select id="seasComm" class="form-select form-select-sm" style="width:auto;">
+    {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">{{ chart_card("Monthly Average Modal Price", "Seasonal price curve (INR/Quintal)", "seasPriceChart", "320px") }}</div>
+  <div class="col-lg-6">{{ chart_card("Monthly Average Arrivals", "Seasonal supply volume (Quintals)", "seasArrChart", "320px") }}</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">{{ chart_card("Market × Month Seasonal Price Heatmap", "Top reporting mandis", "seasHeatmap", "340px") }}</div>
+  <div class="col-lg-5">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-2">Price Anomaly Flags (Z-Score &amp; IQR)</h6>
+      <p class="small text-muted-am">Unusual prices are flagged for analyst review rather than deleted.</p>
+      <div class="table-responsive" style="max-height:290px;">
+        <table class="table table-sm small mb-0">
+          <thead><tr><th>Date</th><th>Mandi</th><th class="text-end">Modal (₹)</th><th>Reason</th></tr></thead>
+          <tbody id="anomBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadSeasonality() {
+  const c = document.getElementById("seasComm").value;
+  const [seas, anom] = await Promise.all([
+    window.AgriAPI.request(`/api/v1/seasonality?commodity=${encodeURIComponent(c)}`),
+    window.AgriAPI.request(`/api/v1/anomalies?commodity=${encodeURIComponent(c)}`),
+  ]);
+  const ms = seas.monthly_summary || [];
+  window.AgriCharts.render("seasPriceChart", [{
+    x: ms.map((x) => x.month_label), y: ms.map((x) => x.avg_modal_price), type: "scatter", mode: "lines+markers", line: { color: "#15803D", width: 2.5 }
+  }]);
+  window.AgriCharts.render("seasArrChart", [{
+    x: ms.map((x) => x.month_label), y: ms.map((x) => x.avg_arrival_qtl), type: "bar", marker: { color: "#06B6D4" }
+  }]);
+  const hm = seas.heatmap || [];
+  if (hm.length) {
+    window.AgriCharts.render("seasHeatmap", [{
+      z: hm.map((r) => r.monthly_prices),
+      x: seas.months,
+      y: hm.map((r) => r.market_name),
+      type: "heatmap",
+      colorscale: "YlGn",
+      hoverongaps: false,
+    }], { margin: { t: 20, b: 40, l: 130, r: 20 } });
+  }
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("anomBody").innerHTML = (anom.anomalies || []).slice(0, 12).map((a) => `
+    <tr>
+      <td>${esc(a.date)}</td><td>${esc(a.market_name)}</td>
+      <td class="text-end num">₹${a.modal_price}</td>
+      <td><span class="am-badge-soft am-badge-warning">${esc((a.reasons || []).join(", "))}</span></td>
+    </tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am py-3">No anomalies flagged.</td></tr>';
+}
+document.addEventListener("DOMContentLoaded", () => {
+  loadSeasonality();
+  document.getElementById("seasComm").addEventListener("change", loadSeasonality);
+});
+</script>
+{% endblock %}

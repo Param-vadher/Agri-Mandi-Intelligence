@@ -1,0 +1,162 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card, disclaimer_banner %}
+{% block title %}Price Forecast{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Price Forecasting &amp; Walk-Forward Evaluation</h4>
+    <p class="small text-muted-am mb-0">Chronological training without future leakage across 5 statistical and ML models.</p>
+  </div>
+</div>
+
+{{ disclaimer_banner() }}
+
+<div class="am-card mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="fcComm">Commodity</label>
+      <select id="fcComm" class="form-select form-select-sm">
+        {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == initial_commodity %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="fcMarket">Mandi</label>
+      <select id="fcMarket" class="form-select form-select-sm">
+        {% for m in mandis %}<option value="{{ m.name }}" {% if m.name == 'Lasalgaon APMC' %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="fcModel">Model</label>
+      <select id="fcModel" class="form-select form-select-sm">
+        <option value="random_forest" selected>Random Forest Regressor</option>
+        <option value="linear_regression">Linear Regression (L2)</option>
+        <option value="arima">ARIMA / Statsmodels ARI</option>
+        <option value="moving_average">Moving Average (7-Day)</option>
+        <option value="naive">Naive Last-Observed Baseline</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small fw-semibold" for="fcHorizon">Horizon</label>
+      <select id="fcHorizon" class="form-select form-select-sm">
+        <option value="1">1d</option>
+        <option value="3">3d</option>
+        <option value="7" selected>7d</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button id="fcRunBtn" class="btn btn-sm btn-primary w-100">Generate Forecast</button>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Origin Price</div><div id="fcOrigin" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Horizon End Estimate</div><div id="fcEnd" class="fs-4 fw-bold tabular-nums text-primary">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Predicted Direction</div><div id="fcDir" class="fs-4 fw-bold">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Model</div><div id="fcModelLabel" class="small fw-bold mt-2">—</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">{{ chart_card("Historical Prices & Forecast Trajectory", "Includes 95% confidence band when statistically supported", "fcChart", "360px") }}</div>
+  <div class="col-lg-4">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-2">Forecast Schedule</h6>
+      <div class="table-responsive">
+        <table class="table table-sm small mb-0">
+          <thead><tr><th>Date</th><th class="text-end">Estimate (₹)</th><th class="text-end">Interval</th></tr></thead>
+          <tbody id="fcTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="am-card">
+  <h6 class="fw-bold mb-2">Walk-Forward Model Comparison (Same Origin Evaluation)</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Model</th><th class="text-end">MAE (₹)</th><th class="text-end">RMSE (₹)</th><th class="text-end">MAPE (%)</th><th class="text-end">Directional Accuracy</th><th class="text-end">Evaluated Points</th></tr></thead>
+      <tbody id="fcMetricsBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadForecast() {
+  const c = document.getElementById("fcComm").value;
+  const m = document.getElementById("fcMarket").value;
+  const mod = document.getElementById("fcModel").value;
+  const h = document.getElementById("fcHorizon").value;
+  try {
+    const res = await window.AgriAPI.request(`/api/v1/forecast?commodity=${encodeURIComponent(c)}&market=${encodeURIComponent(m)}&model=${encodeURIComponent(mod)}&horizon=${h}`);
+    if (!res.available) {
+      window.AgriAPI.toast(res.reason || "Forecast unavailable for this pair.", "warning");
+      return;
+    }
+    const fc = res.forecast || [];
+    const hist = res.history || [];
+    document.getElementById("fcOrigin").textContent = window.AgriAPI.formatINR(res.latest_observed_price);
+    document.getElementById("fcEnd").textContent = fc.length ? window.AgriAPI.formatINR(fc[fc.length - 1].predicted_price) : "—";
+    document.getElementById("fcDir").textContent = res.predicted_direction;
+    document.getElementById("fcModelLabel").textContent = res.display_name;
+
+    const traces = [
+      {
+        x: hist.map((x) => x.date),
+        y: hist.map((x) => x.modal_price),
+        type: "scatter",
+        mode: "lines",
+        name: "Historical Modal Price",
+        line: { color: "#15803D", width: 2.2 },
+      },
+      {
+        x: [res.latest_observed_date, ...fc.map((x) => x.date)],
+        y: [res.latest_observed_price, ...fc.map((x) => x.predicted_price)],
+        type: "scatter",
+        mode: "lines+markers",
+        name: "Forecast",
+        line: { color: "#F59E0B", width: 2.5, dash: "dash" },
+      },
+    ];
+    if (res.supports_intervals && fc.some((x) => x.upper_bound !== null)) {
+      traces.push({
+        x: [...fc.map((x) => x.date), ...fc.slice().reverse().map((x) => x.date)],
+        y: [...fc.map((x) => x.upper_bound), ...fc.slice().reverse().map((x) => x.lower_bound)],
+        fill: "toself",
+        fillcolor: "rgba(245, 158, 11, 0.16)",
+        line: { color: "transparent" },
+        name: "Uncertainty Interval",
+      });
+    }
+    window.AgriCharts.render("fcChart", traces, { yaxis: { title: "INR / Quintal" } });
+
+    document.getElementById("fcTableBody").innerHTML = fc.map((f) => `
+      <tr>
+        <td>${f.date}</td>
+        <td class="text-end num fw-bold">₹${f.predicted_price}</td>
+        <td class="text-end num text-muted-am">${f.lower_bound ? `₹${f.lower_bound}–₹${f.upper_bound}` : "N/A"}</td>
+      </tr>`).join("");
+
+    document.getElementById("fcMetricsBody").innerHTML = (res.model_comparison || []).map((row) => `
+      <tr>
+        <td class="fw-semibold">${window.AgriAPI.escapeHtml(row.model_name)}</td>
+        <td class="text-end num">${row.mae}</td>
+        <td class="text-end num">${row.rmse}</td>
+        <td class="text-end num">${row.mape ?? "—"}%</td>
+        <td class="text-end num fw-bold text-success">${row.directional_accuracy_pct}%</td>
+        <td class="text-end num">${row.evaluated_points}</td>
+      </tr>`).join("") || '<tr><td colspan="6" class="text-center text-muted-am py-3">Run full model training in Admin Panel to compare all 5 models.</td></tr>';
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadForecast();
+  document.getElementById("fcRunBtn").addEventListener("click", loadForecast);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "app_shell.html" %}
+{% block title %}Alerts{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Price, Arbitrage &amp; Volatility Alerts</h4>
+  <p class="small text-muted-am mb-0">Configure automated in-app alerts (plus optional SMTP email when configured).</p>
+</div>
+
+<div class="am-card mb-3">
+  <form id="alertForm" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="alType">Alert Condition</label>
+      <select id="alType" class="form-select form-select-sm">
+        <option value="price_above">Modal Price Above (₹/qtl)</option>
+        <option value="price_below">Modal Price Below (₹/qtl)</option>
+        <option value="arbitrage_pct">Arbitrage Margin Above (%)</option>
+        <option value="volatility_pct">7-Day Volatility Above (%)</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="alComm">Commodity</label>
+      <select id="alComm" class="form-select form-select-sm">
+        {% for c in commodities %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="alMkt">Mandi (Optional)</label>
+      <select id="alMkt" class="form-select form-select-sm">
+        <option value="">Any Mandi</option>
+        {% for m in mandis %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="alThresh">Threshold</label>
+      <input id="alThresh" type="number" step="0.1" min="0.1" class="form-control form-control-sm" value="2500" required />
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-sm btn-primary w-100">Create Alert</button>
+    </div>
+  </form>
+</div>
+
+<div class="am-card">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Type</th><th>Commodity</th><th>Mandi</th><th class="text-end">Threshold</th><th>Last Triggered</th><th>Action</th></tr></thead>
+      <tbody id="alertsBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadAlerts() {
+  const res = await window.AgriAPI.request("/api/v1/alerts");
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("alertsBody").innerHTML = (res.items || []).map((a) => `
+    <tr>
+      <td><span class="badge bg-info-subtle text-info">${esc(a.alert_type)}</span></td>
+      <td class="fw-semibold">${esc(a.commodity_name)}</td>
+      <td>${esc(a.market_name || "Any")}</td>
+      <td class="text-end num">${a.threshold_value}</td>
+      <td>${a.last_triggered_at ? a.last_triggered_at.slice(0, 16) : "Not yet"}</td>
+      <td><button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="delAlert(${a.id})">Delete</button></td>
+    </tr>`).join("") || '<tr><td colspan="6" class="text-center text-muted-am py-4">No alerts configured.</td></tr>';
+}
+
+window.delAlert = async function (id) {
+  await window.AgriAPI.request(`/api/v1/alerts/${id}`, { method: "DELETE" });
+  window.AgriAPI.toast("Alert deleted.", "info");
+  loadAlerts();
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadAlerts();
+  document.getElementById("alertForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await window.AgriAPI.request("/api/v1/alerts", {
+      method: "POST",
+      body: JSON.stringify({
+        alert_type: document.getElementById("alType").value,
+        commodity_name: document.getElementById("alComm").value,
+        market_name: document.getElementById("alMkt").value || null,
+        threshold_value: parseFloat(document.getElementById("alThresh").value),
+      }),
+    });
+    window.AgriAPI.toast("Alert created.", "success");
+    loadAlerts();
+  });
+});
+</script>
+{% endblock %}

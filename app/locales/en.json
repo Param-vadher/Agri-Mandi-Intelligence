@@ -1,0 +1,41 @@
+{
+  "app_name": "AgriMandi Intelligence",
+  "tagline": "Smarter Markets. Better Decisions.",
+  "nav": {
+    "dashboard": "Dashboard",
+    "prices": "Mandi Prices",
+    "commodities": "Commodities",
+    "markets": "Market Directory",
+    "compare": "Compare Markets",
+    "transport": "Transport Calculator",
+    "arbitrage": "Arbitrage Analyzer",
+    "matrix": "Arbitrage Matrix",
+    "volatility": "Price Volatility",
+    "arrivals": "Arrival Analysis",
+    "seasonality": "Seasonal Analysis",
+    "forecast": "Price Forecast",
+    "recommendations": "Recommendations",
+    "map": "Mandi Map",
+    "watchlist": "Watchlist",
+    "alerts": "Alerts",
+    "reports": "Reports",
+    "evaluation": "Evaluation Metrics",
+    "sources": "Data Sources",
+    "quality": "Data Quality",
+    "methodology": "Methodology",
+    "profile": "Profile",
+    "settings": "Settings",
+    "admin": "Admin Panel",
+    "logout": "Logout"
+  },
+  "common": {
+    "demo_badge": "Demo Dataset (Synthetic)",
+    "real_badge": "Live Source Mode",
+    "disclaimer": "Published modal prices are historical/demonstration figures, not real-time trading quotes. Estimated arbitrage margins and forecasts are analytical aids, not guaranteed profits.",
+    "search_placeholder": "Search commodity, mandi, or state...",
+    "calculate": "Calculate",
+    "export_csv": "Export CSV",
+    "export_excel": "Export Excel",
+    "export_pdf": "Export PDF"
+  }
+}

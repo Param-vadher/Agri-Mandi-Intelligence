@@ -1,0 +1,15 @@
+/* Administrator Panel Styles */
+.am-admin-header {
+  background: linear-gradient(125deg, #0D1726, #143624);
+  color: #F1F5F9;
+  border-radius: var(--am-radius-lg);
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.am-log-viewer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  max-height: 360px;
+  overflow-y: auto;
+}

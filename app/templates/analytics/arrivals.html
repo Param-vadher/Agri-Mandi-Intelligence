@@ -1,0 +1,86 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card %}
+{% block title %}Arrival-Price Analysis{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Arrival Quantity &amp; Price Elasticity</h4>
+    <p class="small text-muted-am mb-0">Academic formula: <code>Cov(Arrival, Modal Price) ÷ Var(Arrival)</code> (mathematically the OLS regression slope).</p>
+  </div>
+  <div class="d-flex gap-2">
+    <select id="arrComm" class="form-select form-select-sm" style="width:auto;">
+      {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <select id="arrMarket" class="form-select form-select-sm" style="width:auto;">
+      <option value="">All Reporting Mandis</option>
+      {% for m in mandis %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
+    </select>
+  </div>
+</div>
+
+<div class="am-card mb-3">
+  {{ chart_card("Historical Arrival Volume vs Modal Price", "Daily reported arrivals (Quintals)", "arrTimeChart", "320px") }}
+</div>
+
+{% if user and (user.has_role('trader') or user.has_role('admin')) %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Cov/Var Slope</div><div id="elSlope" class="fs-4 fw-bold tabular-nums text-primary">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Pearson Correlation (r)</div><div id="elCorr" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Log-Log Elasticity</div><div id="elLogLog" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Valid Observations</div><div id="elObs" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+</div>
+<div class="am-card">
+  <div id="elNote" class="small text-muted-am mb-2"></div>
+  <div id="elScatterChart" style="min-height:360px;"></div>
+</div>
+{% else %}
+<div class="am-card border-info">
+  <h6 class="fw-bold"><i class="bi bi-lock-fill me-2 text-info"></i>Arrival-Price Elasticity Regression (Trader / Admin Feature)</h6>
+  <p class="small text-muted-am mb-0">Covariance/Variance elasticity regression analysis is enabled for Trader and Administrator accounts.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+const canViewElasticity = {{ 'true' if user and (user.has_role('trader') or user.has_role('admin')) else 'false' }};
+async function loadArrivalsAndElasticity() {
+  const c = document.getElementById("arrComm").value;
+  const m = document.getElementById("arrMarket").value;
+  const arrRes = await window.AgriAPI.request(`/api/v1/arrivals?commodity=${encodeURIComponent(c)}&market=${encodeURIComponent(m)}`);
+  const s = arrRes.series || [];
+  window.AgriCharts.render("arrTimeChart", [
+    { x: s.map((x) => x.date), y: s.map((x) => x.arrival_quantity), type: "bar", name: "Arrivals (qtl)", marker: { color: "rgba(6, 182, 212, 0.55)" } },
+    { x: s.map((x) => x.date), y: s.map((x) => x.modal_price), type: "scatter", mode: "lines", name: "Modal Price (₹)", yaxis: "y2", line: { color: "#15803D", width: 2.2 } },
+  ], {
+    yaxis: { title: "Arrivals (qtl)" },
+    yaxis2: { title: "Modal Price (₹)", overlaying: "y", side: "right" },
+  });
+
+  if (canViewElasticity) {
+    const elRes = await window.AgriAPI.request(`/api/v1/elasticity?commodity=${encodeURIComponent(c)}&market=${encodeURIComponent(m)}`);
+    if (!elRes.available) {
+      document.getElementById("elNote").textContent = elRes.reason || "Insufficient arrival observations.";
+      return;
+    }
+    document.getElementById("elSlope").textContent = elRes.academic_elasticity_slope;
+    document.getElementById("elCorr").textContent = elRes.correlation;
+    document.getElementById("elLogLog").textContent = elRes.log_log_elasticity ?? "—";
+    document.getElementById("elObs").textContent = elRes.observations;
+    document.getElementById("elNote").textContent = `${elRes.interpretation} (${elRes.mathematical_note})`;
+
+    const pts = elRes.points || [];
+    window.AgriCharts.render("elScatterChart", [
+      { x: pts.map((p) => p.arrival_quantity), y: pts.map((p) => p.modal_price), type: "scatter", mode: "markers", name: "Observed", marker: { color: "#10B981", opacity: 0.65 } },
+      { x: pts.map((p) => p.arrival_quantity), y: pts.map((p) => p.fitted_price), type: "scatter", mode: "lines", name: "OLS Trend", line: { color: "#EF4444", width: 2.5 } },
+    ], { xaxis: { title: "Arrival Quantity (Quintals)" }, yaxis: { title: "Modal Price (INR / Quintal)" } });
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadArrivalsAndElasticity();
+  ["arrComm", "arrMarket"].forEach((id) => document.getElementById(id).addEventListener("change", loadArrivalsAndElasticity));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,178 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card %}
+{% block title %}Evaluation Metrics{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Academic Evaluation Metrics Dashboard</h4>
+    <p class="small text-muted-am mb-0">All six compulsory academic metrics calculated from actual project datasets, walk-forward backtests, and timed Parquet writes.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <select id="evComm" class="form-select form-select-sm" style="width:auto;">
+      {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <button id="evBenchBtn" class="btn btn-sm btn-outline-primary">Run Live Throughput Benchmark</button>
+    <button id="evSnapBtn" class="btn btn-sm btn-outline-success">Save Evaluation Snapshot</button>
+    <a href="/api/v1/reports/export?report_type=evaluation&fmt=pdf" class="btn btn-sm btn-primary"><i class="bi bi-download me-1"></i>Evaluation PDF</a>
+  </div>
+</div>
+
+<!-- 6 Prominent Metric Cards -->
+<div class="row g-3 mb-4 am-stagger">
+  <div class="col-md-6 col-xl-4">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am">1. NET ARBITRAGE MARGIN</div>
+      <div id="mArbVal" class="am-kpi-value text-success mt-1">—</div>
+      <div class="small text-muted-am mt-1">Formula: ((Dest − Src − Freight) ÷ Src) × 100</div>
+      <div id="mArbTest" class="small mt-2 pt-2 border-top"></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am">2. SEVEN-DAY ROLLING VOLATILITY</div>
+      <div id="mVolVal" class="am-kpi-value text-warning mt-1">—</div>
+      <div class="small text-muted-am mt-1">Formula: StdDev(7 daily log returns) × √7 × 100</div>
+      <div id="mVolNote" class="small mt-2 pt-2 border-top text-muted-am"></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am">3. ARRIVAL-PRICE ELASTICITY</div>
+      <div id="mElVal" class="am-kpi-value text-primary mt-1">—</div>
+      <div class="small text-muted-am mt-1">Formula: Cov(Arrivals, Price) ÷ Var(Arrivals)</div>
+      <div id="mElNote" class="small mt-2 pt-2 border-top text-muted-am"></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am">4. COMMODITY STANDARDIZATION RATE</div>
+      <div id="mStdVal" class="am-kpi-value text-success mt-1">—</div>
+      <div class="small text-muted-am mt-1">Mapped Raw Names ÷ Total Evaluated × 100</div>
+      <div id="mStdNote" class="small mt-2 pt-2 border-top text-muted-am"></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am">5. FORECAST DIRECTIONAL ACCURACY</div>
+      <div id="mDirVal" class="am-kpi-value text-info mt-1">—</div>
+      <div class="small text-muted-am mt-1">Correct Direction ÷ Total Evaluated × 100</div>
+      <div id="mDirNote" class="small mt-2 pt-2 border-top text-muted-am"></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <div class="am-card am-kpi-card h-100">
+      <div class="small fw-semibold text-muted-am">6. INCREMENTAL WRITE THROUGHPUT</div>
+      <div id="mThrVal" class="am-kpi-value text-primary mt-1">—</div>
+      <div class="small text-muted-am mt-1">Appended Records ÷ Write Seconds (perf_counter)</div>
+      <div id="mThrNote" class="small mt-2 pt-2 border-top text-muted-am"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Metric Charts -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">{{ chart_card("Forecast Model Directional Accuracy & RMSE", "Walk-forward evaluation across trained models", "evModelChart", "320px") }}</div>
+  <div class="col-lg-6">{{ chart_card("Historical Evaluation Snapshots", "Recorded throughput & volatility across snapshots", "evHistChart", "320px") }}</div>
+</div>
+
+<!-- Deterministic Scenarios & Dataset Verification -->
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-2">Deterministic Academic Arbitrage Test Cases</h6>
+      <div class="table-responsive">
+        <table class="table table-sm small align-middle mb-0">
+          <thead><tr><th>Scenario</th><th class="text-end">Src (₹)</th><th class="text-end">Dst (₹)</th><th class="text-end">Freight (₹)</th><th class="text-end">Net Adv</th><th class="text-end">Margin %</th></tr></thead>
+          <tbody>
+            {% for sc in scenarios %}
+            <tr>
+              <td class="fw-semibold">{{ sc.scenario_name }}</td>
+              <td class="text-end num">₹{{ sc.source_modal_price_inr }}</td>
+              <td class="text-end num">₹{{ sc.destination_modal_price_inr }}</td>
+              <td class="text-end num">₹{{ sc.freight_per_quintal_inr }}</td>
+              <td class="text-end num fw-bold">₹{{ sc.expected_net_advantage_inr }}</td>
+              <td class="text-end num fw-bold text-primary">{{ sc.expected_net_margin_pct }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-2">Dataset &amp; Methodology Verification</h6>
+      <div id="evMeta" class="small text-muted-am mb-2">Loading measured metrics...</div>
+      <p class="small text-muted-am mb-0">
+        Directional accuracy compares predicted vs actual sign relative to the exact forecast-origin price (exact flat prices match only if both are flat). Standardization rate counts evaluated raw records. Throughput uses <code>time.perf_counter()</code>.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadEvaluation(runBench = false, saveSnap = false) {
+  const c = document.getElementById("evComm").value;
+  const res = await window.AgriAPI.request(`/api/v1/evaluation?commodity=${encodeURIComponent(c)}&run_benchmark=${runBench}&save_snapshot=${saveSnap}`);
+  if (saveSnap) window.AgriAPI.toast("Evaluation snapshot saved to SQLite history.", "success");
+  const m = res.metrics || {};
+
+  const arb = m.net_arbitrage_margin || {};
+  document.getElementById("mArbVal").textContent = arb.measured_top_margin_pct !== null ? arb.measured_top_margin_pct + "%" : "Unavailable";
+  document.getElementById("mArbTest").textContent = `Baseline unit test (₹2,000 → ₹2,700, ₹250 freight): ₹${arb.deterministic_example?.net_advantage}/qtl (${arb.deterministic_example?.net_margin_pct}%)`;
+
+  const vol = m.rolling_volatility_7d || {};
+  document.getElementById("mVolVal").textContent = vol.average_volatility_pct !== null ? vol.average_volatility_pct + "%" : "Unavailable";
+  document.getElementById("mVolNote").textContent = `Across ${vol.markets_evaluated} markets · ${vol.thresholds_note}`;
+
+  const el = m.arrival_price_elasticity || {};
+  document.getElementById("mElVal").textContent = el.elasticity_slope !== null ? el.elasticity_slope : "Unavailable";
+  document.getElementById("mElNote").textContent = `Correlation r = ${el.correlation ?? "—"} · Log-Log = ${el.log_log_elasticity ?? "—"} (${el.observations} obs)`;
+
+  const std = m.commodity_standardization_rate || {};
+  document.getElementById("mStdVal").textContent = std.standardization_rate_pct + "%";
+  document.getElementById("mStdNote").textContent = `${std.mapped_count}/${std.total_evaluated} record evaluations mapped via Regex & multi-lingual aliases.`;
+
+  const fc = m.forecast_directional_accuracy || {};
+  document.getElementById("mDirVal").textContent = fc.available ? fc.average_directional_accuracy_pct + "%" : "Unavailable";
+  document.getElementById("mDirNote").textContent = fc.available
+    ? `Best model: ${fc.best_model} (${fc.best_directional_accuracy_pct}%) across ${fc.evaluated_series_count} evaluations.`
+    : fc.reason;
+
+  const thr = m.incremental_write_throughput || {};
+  document.getElementById("mThrVal").textContent = thr.throughput_rec_per_sec ? Number(thr.throughput_rec_per_sec).toLocaleString("en-IN") + " rec/s" : "—";
+  document.getElementById("mThrNote").textContent = thr.live_benchmark
+    ? `Live benchmark: ${thr.live_benchmark.records_written} records in ${thr.live_benchmark.write_elapsed_sec}s`
+    : `Latest batch (${thr.latest_batch_id || "—"}): ${thr.latest_batch_records || 0} records in ${thr.latest_batch_elapsed_sec || 0}s`;
+
+  const mc = res.model_comparison || [];
+  if (mc.length) {
+    window.AgriCharts.render("evModelChart", [
+      { x: mc.map((x) => x.model_name), y: mc.map((x) => x.avg_directional_accuracy_pct), type: "bar", name: "Directional Accuracy (%)", marker: { color: "#15803D" } },
+      { x: mc.map((x) => x.model_name), y: mc.map((x) => x.avg_rmse), type: "scatter", mode: "lines+markers", name: "Avg RMSE (₹)", yaxis: "y2", line: { color: "#F59E0B", width: 2.5 } },
+    ], { yaxis: { title: "Dir Accuracy (%)" }, yaxis2: { title: "RMSE (₹)", overlaying: "y", side: "right" } });
+  }
+
+  const hist = res.history || [];
+  if (hist.length) {
+    window.AgriCharts.render("evHistChart", [
+      { x: hist.map((x) => x.created_at.slice(0, 16).replace("T", " ")), y: hist.map((x) => x.write_throughput_rec_sec), type: "bar", name: "Throughput (rec/s)", marker: { color: "#06B6D4" } },
+      { x: hist.map((x) => x.created_at.slice(0, 16).replace("T", " ")), y: hist.map((x) => x.rolling_volatility_7d_pct), type: "scatter", mode: "lines+markers", name: "7d Vol (%)", yaxis: "y2", line: { color: "#16A34A" } },
+    ], { yaxis: { title: "Throughput (rec/s)" }, yaxis2: { title: "7d Volatility (%)", overlaying: "y", side: "right" } });
+  }
+
+  const ds = res.dataset_summary || {};
+  document.getElementById("evMeta").innerHTML = `Mode: <strong>${res.dataset_mode}</strong> · Records: <strong>${Number(ds.total_records || 0).toLocaleString("en-IN")}</strong> · Date Range: ${ds.earliest_reporting_date} to ${ds.latest_reporting_date} · Parquet Size: ${(Number(ds.storage_bytes || 0) / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadEvaluation(false, false);
+  document.getElementById("evComm").addEventListener("change", () => loadEvaluation(false, false));
+  document.getElementById("evBenchBtn").addEventListener("click", () => loadEvaluation(true, false));
+  document.getElementById("evSnapBtn").addEventListener("click", () => loadEvaluation(false, true));
+});
+</script>
+{% endblock %}

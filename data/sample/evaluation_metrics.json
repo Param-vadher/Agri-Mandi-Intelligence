@@ -1,0 +1,76 @@
+{
+  "dataset_mode": "demo",
+  "commodity_focus": "Onion",
+  "dataset_summary": {
+    "total_records": 71221,
+    "total_commodities": 20,
+    "total_mandis": 25,
+    "total_states": 8,
+    "latest_reporting_date": "2026-12-06",
+    "earliest_reporting_date": "2025-12-07",
+    "storage_bytes": 3973209
+  },
+  "metrics": {
+    "net_arbitrage_margin": {
+      "title": "Net Arbitrage Margin (%)",
+      "formula": "((Destination Modal Price - Source Modal Price - Freight per Quintal) / Source Modal Price) * 100",
+      "measured_top_margin_pct": 114.87,
+      "positive_pairs_count": 207,
+      "above_12_pct_count": 130,
+      "deterministic_example": {
+        "source_price": 2000.0,
+        "dest_price": 2700.0,
+        "freight": 250.0,
+        "net_advantage": 450.0,
+        "net_margin_pct": 22.5
+      }
+    },
+    "rolling_volatility_7d": {
+      "title": "Seven-Day Rolling Volatility (%)",
+      "formula": "StdDev(7 daily log returns) * sqrt(7) * 100",
+      "average_volatility_pct": 8.35,
+      "markets_evaluated": 25,
+      "thresholds_note": "Project-defined: <5% Low, 5%-15% Moderate, >15% High."
+    },
+    "arrival_price_elasticity": {
+      "title": "Arrival-Price Elasticity (Slope)",
+      "formula": "Covariance(Arrival Quantity, Modal Price) / Variance(Arrival Quantity)",
+      "elasticity_slope": 0.137033,
+      "correlation": 0.1288,
+      "log_log_elasticity": 0.0476,
+      "observations": 7889
+    },
+    "commodity_standardization_rate": {
+      "title": "Commodity Standardization Rate (%)",
+      "formula": "(Successfully Mapped Raw Names / Total Raw Names Evaluated) * 100",
+      "total_evaluated": 208,
+      "mapped_count": 208,
+      "unmapped_count": 0,
+      "standardization_rate_pct": 100.0,
+      "unmapped_examples": [],
+      "basis": "record_evaluations"
+    },
+    "forecast_directional_accuracy": {
+      "title": "Forecast Directional Accuracy (%)",
+      "formula": "(Correct Direction Predictions / Total Evaluated Predictions) * 100",
+      "available": true,
+      "average_directional_accuracy_pct": 36.42,
+      "best_model": "arima",
+      "best_directional_accuracy_pct": 70.83,
+      "evaluated_series_count": 50
+    },
+    "incremental_write_throughput": {
+      "title": "Incremental Parquet Write Throughput (rec/s)",
+      "formula": "Successfully Appended Records / Write Elapsed Seconds (perf_counter)",
+      "throughput_rec_per_sec": 45969.83,
+      "latest_batch_id": "demo_seed_1066d799fb",
+      "latest_batch_records": 71212,
+      "latest_batch_elapsed_sec": 0.920388,
+      "live_benchmark": {
+        "records_written": 1000,
+        "write_elapsed_sec": 0.021753,
+        "throughput_rec_per_sec": 45969.83
+      }
+    }
+  }
+}

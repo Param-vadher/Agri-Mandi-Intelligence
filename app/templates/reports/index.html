@@ -1,0 +1,66 @@
+{% extends "app_shell.html" %}
+{% block title %}Reports Center{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Downloadable Reports Center</h4>
+  <p class="small text-muted-am mb-0">Generate formula-safe CSV, Excel (.xlsx), and branded PDF reports with applied filters, source citations, and page numbers.</p>
+</div>
+
+<div class="am-card mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold" for="repType">Report Type</label>
+      <select id="repType" class="form-select form-select-sm">
+        <option value="mandi_prices">Daily Mandi Prices &amp; Commodity History</option>
+        <option value="arbitrage">Inter-Mandi Arbitrage Analysis</option>
+        <option value="volatility">Seven-Day Rolling Volatility</option>
+        <option value="arrivals">Arrival-Price Relationship</option>
+        <option value="forecasting">Forecasting Evaluation Metrics</option>
+        <option value="transportation">Transportation Cost Assumptions</option>
+        <option value="evaluation">Academic Evaluation Metrics Summary</option>
+        <option value="data_quality">Data Quality &amp; Rejected Records</option>
+        <option value="collection_history">Data Collection &amp; Ingestion History</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold" for="repComm">Commodity Filter</label>
+      <select id="repComm" class="form-select form-select-sm">
+        <option value="">All Commodities</option>
+        {% for c in commodities %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="repState">State Filter</label>
+      <select id="repState" class="form-select form-select-sm">
+        <option value="">All States</option>
+        {% for s in states %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <a id="dlCsv" class="btn btn-sm btn-outline-secondary flex-grow-1" href="#">CSV</a>
+      <a id="dlXlsx" class="btn btn-sm btn-outline-success flex-grow-1" href="#">Excel</a>
+      <a id="dlPdf" class="btn btn-sm btn-primary flex-grow-1" href="#">PDF</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+function syncReportLinks() {
+  const rt = document.getElementById("repType").value;
+  const c = document.getElementById("repComm").value;
+  const s = document.getElementById("repState").value;
+  [["dlCsv", "csv"], ["dlXlsx", "xlsx"], ["dlPdf", "pdf"]].forEach(([id, fmt]) => {
+    const p = new URLSearchParams({ report_type: rt, fmt });
+    if (c) p.set("commodity", c);
+    if (s) p.set("state", s);
+    document.getElementById(id).href = `/api/v1/reports/export?${p.toString()}`;
+  });
+}
+document.addEventListener("DOMContentLoaded", () => {
+  syncReportLinks();
+  ["repType", "repComm", "repState"].forEach((id) => document.getElementById(id).addEventListener("change", syncReportLinks));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,473 @@
+{% extends "app_shell.html" %}
+{% block title %}Administrator Panel{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="/static/css/admin.css" />{% endblock %}
+
+{% block content %}
+<div class="am-admin-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div>
+    <h4 class="fw-bold mb-1">AgriMandi Administrator Control Center</h4>
+    <div class="small opacity-75">User RBAC governance, CSV/Excel preview &amp; ingestion, commodity/mandi master data, ML training, and monitoring.</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button id="admCollectBtn" class="btn btn-sm btn-success"><i class="bi bi-cloud-download me-1"></i>Run Data Sync</button>
+    <button id="admBenchBtn" class="btn btn-sm btn-outline-light"><i class="bi bi-speedometer2 me-1"></i>Benchmark Parquet</button>
+    <a href="/api/v1/admin/export-dataset?data_mode=demo" class="btn btn-sm btn-outline-light"><i class="bi bi-download me-1"></i>Export Demo CSV</a>
+  </div>
+</div>
+
+<!-- Tabbed Navigation -->
+<ul class="nav nav-pills mb-3 gap-2" id="adminTabs" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabUsers" type="button">Users &amp; Roles</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabData" type="button">Data &amp; Imports</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabMaster" type="button">Commodities &amp; Mandis</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabModels" type="button">ML Models &amp; Storage</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabLogs" type="button">Logs, Jobs &amp; Settings</button></li>
+</ul>
+
+<div class="tab-content">
+  <!-- 1. Users & Roles -->
+  <div class="tab-pane fade show active" id="tabUsers">
+    <div class="am-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0">User &amp; Role Management</h6>
+        <div class="d-flex gap-2">
+          <select id="admRoleFilter" class="form-select form-select-sm" style="width:auto;">
+            <option value="">All Roles</option>
+            <option value="farmer">Farmer</option>
+            <option value="trader">Trader</option>
+            <option value="admin">Admin</option>
+          </select>
+          <input id="admUserSearch" type="search" class="form-control form-control-sm" style="max-width:220px;" placeholder="Search username or email..." />
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Username</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Last Login</th><th>Actions</th></tr></thead>
+          <tbody id="admUsersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Data & Imports -->
+  <div class="tab-pane fade" id="tabData">
+    <div class="row g-3 mb-3">
+      <div class="col-lg-5">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Upload, Preview &amp; Ingest CSV / Excel</h6>
+          <form id="admUploadForm" class="d-grid gap-2">
+            <input id="admUploadFile" type="file" accept=".csv,.xlsx" class="form-control form-control-sm" required />
+            <select id="admUploadMode" class="form-select form-select-sm">
+              <option value="demo">Demo Partition</option>
+              <option value="real">Real Partition</option>
+            </select>
+            <div class="d-flex gap-2">
+              <button type="button" id="admPreviewBtn" class="btn btn-sm btn-outline-primary flex-grow-1">Preview Records</button>
+              <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Validate &amp; Ingest</button>
+            </div>
+          </form>
+          <div id="admPreviewBox" class="small mt-3 d-none"></div>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Quarantined Rejected Records</h6>
+          <div class="table-responsive am-log-viewer">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Batch</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="admRejBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Commodities & Mandis -->
+  <div class="tab-pane fade" id="tabMaster">
+    <div class="row g-3 mb-3">
+      <div class="col-lg-4">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Add Commodity</h6>
+          <form id="admAddCommForm" class="d-grid gap-2">
+            <input id="acName" type="text" class="form-control form-control-sm" placeholder="Name (e.g. Ginger)" required />
+            <input id="acCode" type="text" class="form-control form-control-sm" placeholder="Code (e.g. CMD-GNG)" required />
+            <select id="acCat" class="form-select form-select-sm">
+              {% for cat in categories %}<option value="{{ cat.name }}">{{ cat.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary">Add Commodity</button>
+          </form>
+          <hr />
+          <h6 class="fw-bold mb-2">Add Commodity Alias</h6>
+          <form id="admAliasForm" class="d-grid gap-2">
+            <select id="admAliasComm" class="form-select form-select-sm">
+              {% for c in commodities %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+            </select>
+            <input id="admAliasText" type="text" class="form-control form-control-sm" placeholder="Regional spelling / alias" required />
+            <button type="submit" class="btn btn-sm btn-outline-primary">Save Alias Rule</button>
+          </form>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Commodities Directory</h6>
+          <div class="table-responsive am-log-viewer">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Name</th><th>Status</th><th>Toggle</th></tr></thead>
+              <tbody id="admCommBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Add Mandi Market</h6>
+          <form id="admAddMandiForm" class="d-grid gap-2 mb-3">
+            <input id="amName" type="text" class="form-control form-control-sm" placeholder="Mandi Name" required />
+            <input id="amCode" type="text" class="form-control form-control-sm" placeholder="Market Code (e.g. GJ-BHV-01)" required />
+            <select id="amState" class="form-select form-select-sm">
+              {% for s in states %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
+            </select>
+            <input id="amDistrict" type="text" class="form-control form-control-sm" placeholder="District Name" required />
+            <button type="submit" class="btn btn-sm btn-primary">Add Mandi</button>
+          </form>
+          <div class="table-responsive" style="max-height:175px; overflow-y:auto;">
+            <table class="table table-sm mb-0 small">
+              <thead><tr><th>Mandi</th><th>Status</th><th>Toggle</th></tr></thead>
+              <tbody id="admMandiBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. ML Models & Storage -->
+  <div class="tab-pane fade" id="tabModels">
+    <div class="row g-3">
+      <div class="col-lg-4">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Train Forecasting Models</h6>
+          <form id="admTrainForm" class="d-grid gap-2 mb-3">
+            <select id="admTrainComm" class="form-select form-select-sm">
+              {% for c in commodities %}<option value="{{ c.name }}">{{ c.name }}</option>{% endfor %}
+            </select>
+            <select id="admTrainMkt" class="form-select form-select-sm">
+              {% for m in mandis %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary">Train &amp; Evaluate All 5 Models</button>
+          </form>
+          <div id="admStorageStats" class="p-3 rounded border small text-muted-am">Loading storage stats...</div>
+        </div>
+      </div>
+      <div class="col-lg-8">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Trained Model Registry</h6>
+          <div class="table-responsive am-log-viewer">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Model</th><th>Commodity</th><th>Mandi</th><th class="text-end">Rows</th><th>Trained At</th></tr></thead>
+              <tbody id="admModelRegBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Logs, Jobs & Settings -->
+  <div class="tab-pane fade" id="tabLogs">
+    <div class="row g-3 mb-3">
+      <div class="col-lg-6">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Analytical Threshold Settings</h6>
+          <form id="admSettingsForm" class="row g-2 align-items-end">
+            <div class="col-4">
+              <label class="form-label small" for="setArbThresh">Arbitrage %</label>
+              <input id="setArbThresh" type="number" step="0.5" class="form-control form-control-sm" value="12.0" />
+            </div>
+            <div class="col-4">
+              <label class="form-label small" for="setVolLow">Vol Low %</label>
+              <input id="setVolLow" type="number" step="0.5" class="form-control form-control-sm" value="5.0" />
+            </div>
+            <div class="col-4">
+              <label class="form-label small" for="setVolHigh">Vol High %</label>
+              <input id="setVolHigh" type="number" step="0.5" class="form-control form-control-sm" value="15.0" />
+            </div>
+            <div class="col-12 mt-2"><button type="submit" class="btn btn-sm btn-primary">Save Settings</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">APScheduler Automated Jobs</h6>
+          <div id="admJobsList" class="small d-grid gap-2"></div>
+        </div>
+      </div>
+    </div>
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Crawler &amp; Scraping Logs</h6>
+          <div class="table-responsive am-log-viewer">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Source</th><th>Status</th><th>Rows</th><th>Time</th></tr></thead>
+              <tbody id="admScrapeBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="am-card h-100">
+          <h6 class="fw-bold mb-2">Security &amp; Audit Logs</h6>
+          <div class="table-responsive am-log-viewer">
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Resource</th></tr></thead>
+              <tbody id="admAuditBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadAdminData() {
+  const search = document.getElementById("admUserSearch").value.trim();
+  const roleF = document.getElementById("admRoleFilter").value;
+  const [usersRes, rejRes, logsRes, commRes, mandiRes, modelsRes, jobsRes, setRes] = await Promise.all([
+    window.AgriAPI.request(`/api/v1/admin/users?search=${encodeURIComponent(search)}&role=${encodeURIComponent(roleF)}`),
+    window.AgriAPI.request("/api/v1/admin/rejected-records"),
+    window.AgriAPI.request("/api/v1/admin/logs"),
+    window.AgriAPI.request("/api/v1/admin/commodities"),
+    window.AgriAPI.request("/api/v1/admin/mandis"),
+    window.AgriAPI.request("/api/v1/admin/models"),
+    window.AgriAPI.request("/api/v1/admin/jobs"),
+    window.AgriAPI.request("/api/v1/admin/settings"),
+  ]);
+  const esc = window.AgriAPI.escapeHtml;
+
+  document.getElementById("admUsersBody").innerHTML = (usersRes.items || []).map((u) => `
+    <tr>
+      <td class="fw-semibold">${esc(u.username)}</td>
+      <td>${esc(u.full_name)}</td>
+      <td>${esc(u.email)}</td>
+      <td>
+        <select class="form-select form-select-sm py-0 pe-4" style="min-width:104px;" onchange="changeUserRole(${u.id}, this.value)">
+          <option value="farmer" ${u.primary_role === "farmer" ? "selected" : ""}>Farmer</option>
+          <option value="trader" ${u.primary_role === "trader" ? "selected" : ""}>Trader</option>
+          <option value="admin" ${u.primary_role === "admin" ? "selected" : ""}>Admin</option>
+        </select>
+      </td>
+      <td>${u.is_active ? '<span class="am-badge-soft am-badge-success">Active</span>' : '<span class="am-badge-soft am-badge-danger">Inactive</span>'}</td>
+      <td>${u.created_at.slice(0, 10)}</td>
+      <td>${u.last_login_at ? u.last_login_at.slice(0, 16).replace("T", " ") : "Never"}</td>
+      <td>
+        <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleUser(${u.id}, ${!u.is_active})">${u.is_active ? "Deactivate" : "Activate"}</button>
+      </td>
+    </tr>`).join("");
+
+  document.getElementById("admRejBody").innerHTML = (rejRes.items || []).map((r) => `
+    <tr>
+      <td><code>${esc(r.batch_id)}</code></td>
+      <td class="text-danger">${esc(r.rejection_reason)}</td>
+      <td>${r.resolved ? "Resolved" : "Pending"}</td>
+      <td>${r.resolved ? "" : `<button class="btn btn-sm btn-outline-success py-0 px-2" onclick="resolveRej(${r.id})">Resolve</button>`}</td>
+    </tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am">None</td></tr>';
+
+  document.getElementById("admCommBody").innerHTML = (commRes.items || []).map((c) => `
+    <tr>
+      <td class="fw-semibold">${esc(c.name)}</td>
+      <td>${c.is_active ? '<span class="text-success">Active</span>' : '<span class="text-muted-am">Archived</span>'}</td>
+      <td><button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleComm(${c.id}, ${!c.is_active})">${c.is_active ? "Archive" : "Restore"}</button></td>
+    </tr>`).join("");
+
+  document.getElementById("admMandiBody").innerHTML = (mandiRes.items || []).map((m) => `
+    <tr>
+      <td class="fw-semibold">${esc(m.name)}</td>
+      <td>${m.is_active ? '<span class="text-success">Active</span>' : '<span class="text-muted-am">Disabled</span>'}</td>
+      <td><button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleMandi(${m.id}, ${!m.is_active})">${m.is_active ? "Disable" : "Enable"}</button></td>
+    </tr>`).join("");
+
+  const st = modelsRes.storage || {};
+  document.getElementById("admStorageStats").innerHTML =
+    `Demo Parquet: <strong>${((st.demo_bytes || 0) / 1048576).toFixed(2)} MB</strong><br/>Real Parquet: <strong>${((st.real_bytes || 0) / 1048576).toFixed(2)} MB</strong>`;
+  document.getElementById("admModelRegBody").innerHTML = (modelsRes.items || []).map((mr) => `
+    <tr>
+      <td class="fw-semibold">${esc(mr.model_name)}</td><td>${esc(mr.commodity_name)}</td><td>${esc(mr.market_name)}</td>
+      <td class="text-end num">${mr.training_rows}</td><td>${mr.trained_at.slice(0, 16).replace("T", " ")}</td>
+    </tr>`).join("");
+
+  document.getElementById("admJobsList").innerHTML = (jobsRes.jobs || []).map((j) => `
+    <div class="p-2 rounded border"><strong>${esc(j.name)}</strong><div class="text-muted-am">Next run: ${esc(j.next_run_time || "Configured")} (${esc(j.timezone)})</div></div>`).join("");
+
+  document.getElementById("admScrapeBody").innerHTML = (logsRes.scraping_logs || []).map((s) => `
+    <tr><td>${esc(s.source_name)}</td><td>${esc(s.status)}</td><td>${s.records_fetched}</td><td>${s.created_at.slice(0, 16).replace("T", " ")}</td></tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am">No crawler logs yet.</td></tr>';
+
+  document.getElementById("admAuditBody").innerHTML = (logsRes.audit_logs || []).map((a) => `
+    <tr><td>${a.created_at.slice(0, 19).replace("T", " ")}</td><td>${esc(a.username || "anon")}</td><td><strong>${esc(a.action)}</strong></td><td>${esc(a.resource)}</td></tr>`).join("");
+
+  (setRes.items || []).forEach((s) => {
+    if (s.key === "arbitrage_threshold_pct") document.getElementById("setArbThresh").value = s.value;
+    if (s.key === "volatility_low_pct") document.getElementById("setVolLow").value = s.value;
+    if (s.key === "volatility_high_pct") document.getElementById("setVolHigh").value = s.value;
+  });
+}
+
+window.changeUserRole = async function (id, role) {
+  try {
+    await window.AgriAPI.request(`/api/v1/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ role }) });
+    window.AgriAPI.toast("User role updated.", "success");
+    loadAdminData();
+  } catch (err) { window.AgriAPI.toast(err.message, "error"); loadAdminData(); }
+};
+
+window.toggleUser = async function (id, newState) {
+  const conf = await Swal.fire({ title: newState ? "Activate user?" : "Deactivate user?", icon: "warning", showCancelButton: true, confirmButtonColor: "#15803D" });
+  if (!conf.isConfirmed) return;
+  try {
+    await window.AgriAPI.request(`/api/v1/admin/users/${id}`, { method: "PATCH", body: JSON.stringify({ is_active: newState }) });
+    window.AgriAPI.toast("User status updated.", "success");
+    loadAdminData();
+  } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+};
+
+window.toggleComm = async function (id, state) {
+  await window.AgriAPI.request(`/api/v1/admin/commodities/${id}?is_active=${state}`, { method: "PATCH" });
+  loadAdminData();
+};
+
+window.toggleMandi = async function (id, state) {
+  await window.AgriAPI.request(`/api/v1/admin/mandis/${id}?is_active=${state}`, { method: "PATCH" });
+  loadAdminData();
+};
+
+window.resolveRej = async function (id) {
+  await window.AgriAPI.request(`/api/v1/admin/rejected-records/${id}/resolve`, { method: "POST" });
+  loadAdminData();
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadAdminData();
+  document.getElementById("admUserSearch").addEventListener("input", loadAdminData);
+  document.getElementById("admRoleFilter").addEventListener("change", loadAdminData);
+
+  document.getElementById("admCollectBtn").addEventListener("click", async () => {
+    await window.AgriAPI.request("/api/v1/admin/collect-data", { method: "POST" });
+    window.AgriAPI.toast("Data sync cycle completed.", "success");
+    loadAdminData();
+  });
+
+  document.getElementById("admBenchBtn").addEventListener("click", async () => {
+    const res = await window.AgriAPI.request("/api/v1/admin/benchmark", { method: "POST" });
+    window.AgriAPI.toast(`Parquet Benchmark: ${res.records_written} records in ${res.write_elapsed_sec}s (${res.throughput_rec_per_sec} rec/s)`, "info");
+  });
+
+  document.getElementById("admPreviewBtn").addEventListener("click", async () => {
+    const f = document.getElementById("admUploadFile").files[0];
+    if (!f) { window.AgriAPI.toast("Choose a CSV or XLSX file first.", "warning"); return; }
+    const fd = new FormData();
+    fd.append("file", f);
+    try {
+      const res = await window.AgriAPI.request("/api/v1/admin/preview-import", { method: "POST", body: fd });
+      const box = document.getElementById("admPreviewBox");
+      box.classList.remove("d-none");
+      box.innerHTML = `<div class="alert alert-info py-2 mb-2">Total: <strong>${res.total_rows}</strong> | Valid: <strong class="text-success">${res.valid_count}</strong> | Rejected: <strong class="text-danger">${res.rejected_count}</strong></div>` +
+        (res.preview_valid || []).slice(0, 5).map((r) => `<div>${window.AgriAPI.escapeHtml(r.reporting_date)} · ${window.AgriAPI.escapeHtml(r.commodity_name)} · ${window.AgriAPI.escapeHtml(r.market_name)} · ₹${r.modal_price}</div>`).join("");
+    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+  });
+
+  document.getElementById("admUploadForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("file", document.getElementById("admUploadFile").files[0]);
+    const mode = document.getElementById("admUploadMode").value;
+    try {
+      const res = await window.AgriAPI.request(`/api/v1/admin/import-data?data_mode=${mode}`, { method: "POST", body: fd });
+      window.AgriAPI.toast(`Imported ${res.appended_count} valid rows (${res.rejected_count} rejected).`, "success");
+      loadAdminData();
+    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+  });
+
+  document.getElementById("admAddCommForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await window.AgriAPI.request("/api/v1/admin/commodities", {
+        method: "POST",
+        body: JSON.stringify({
+          name: document.getElementById("acName").value,
+          commodity_code: document.getElementById("acCode").value,
+          category_name: document.getElementById("acCat").value,
+        }),
+      });
+      window.AgriAPI.toast("Commodity created.", "success");
+      e.target.reset();
+      loadAdminData();
+    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+  });
+
+  document.getElementById("admAddMandiForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await window.AgriAPI.request("/api/v1/admin/mandis", {
+        method: "POST",
+        body: JSON.stringify({
+          name: document.getElementById("amName").value,
+          market_code: document.getElementById("amCode").value,
+          state_name: document.getElementById("amState").value,
+          district_name: document.getElementById("amDistrict").value,
+        }),
+      });
+      window.AgriAPI.toast("Mandi added.", "success");
+      e.target.reset();
+      loadAdminData();
+    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+  });
+
+  document.getElementById("admTrainForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await window.AgriAPI.request("/api/v1/admin/train-model", {
+        method: "POST",
+        body: JSON.stringify({
+          commodity_name: document.getElementById("admTrainComm").value,
+          market_name: document.getElementById("admTrainMkt").value,
+        }),
+      });
+      window.AgriAPI.toast("Forecasting models trained & evaluated.", "success");
+      loadAdminData();
+    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+  });
+
+  document.getElementById("admAliasForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const res = await window.AgriAPI.request("/api/v1/admin/aliases", {
+        method: "POST",
+        body: JSON.stringify({
+          commodity_name: document.getElementById("admAliasComm").value,
+          alias_text: document.getElementById("admAliasText").value,
+        }),
+      });
+      window.AgriAPI.toast(res.message, "success");
+      e.target.reset();
+    } catch (err) { window.AgriAPI.toast(err.message, "error"); }
+  });
+
+  document.getElementById("admSettingsForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    await window.AgriAPI.request("/api/v1/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        arbitrage_threshold_pct: parseFloat(document.getElementById("setArbThresh").value),
+        volatility_low_pct: parseFloat(document.getElementById("setVolLow").value),
+        volatility_high_pct: parseFloat(document.getElementById("setVolHigh").value),
+      }),
+    });
+    window.AgriAPI.toast("Settings updated.", "success");
+  });
+});
+</script>
+{% endblock %}

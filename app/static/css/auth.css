@@ -1,0 +1,46 @@
+/* Split-Screen Authentication Pages */
+.am-auth-wrapper {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+}
+
+.am-auth-visual {
+  background: linear-gradient(155deg, #0B1E14 0%, #0D1726 55%, #123320 100%);
+  color: #F1F5F9;
+  padding: 3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.am-auth-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+  background-color: var(--am-bg);
+}
+
+.am-auth-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--am-surface);
+  border: 1px solid var(--am-border);
+  border-radius: var(--am-radius-xl);
+  padding: 2.25rem;
+  box-shadow: var(--am-shadow-md);
+}
+
+.am-password-meter {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--am-border);
+  overflow: hidden;
+}
+
+.am-password-meter-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 220ms ease, background-color 220ms ease;
+}

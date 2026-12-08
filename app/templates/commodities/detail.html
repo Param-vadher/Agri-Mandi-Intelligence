@@ -1,0 +1,71 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card, disclaimer_banner %}
+{% block title %}{{ commodity.name }} Analysis{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div class="d-flex align-items-center gap-3">
+    <img src="{{ commodity.image_path }}" alt="{{ commodity.name }}" width="52" height="52" />
+    <div>
+      <h4 class="fw-bold mb-0">{{ commodity.name }} <span class="text-muted-am fs-6 fw-normal">({{ commodity.hindi_name }} / {{ commodity.gujarati_name }})</span></h4>
+      <div class="small text-muted-am">Category: {{ commodity.category.name }} · Spoilage risk ~{{ commodity.spoilage_risk_pct_per_day }}%/day · Shelf life ~{{ commodity.shelf_life_days }} days · Varieties: {{ varieties | join(', ') }}</div>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="/forecast?commodity={{ commodity.name | urlencode }}" class="btn btn-sm btn-primary">Forecast {{ commodity.name }}</a>
+    <a href="/volatility?commodity={{ commodity.name | urlencode }}" class="btn btn-sm btn-outline-primary">Volatility</a>
+    <a href="/arbitrage" class="btn btn-sm btn-outline-success">Arbitrage</a>
+  </div>
+</div>
+
+{{ disclaimer_banner() }}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Latest Avg Modal</div><div id="cdLatest" class="fs-4 fw-bold tabular-nums text-primary">—</div></div></div>
+  <div class="col-6 col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Historical Mean</div><div id="cdMean" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+  <div class="col-6 col-md-3"><div class="am-card text-center"><div class="small text-muted-am">7-Day Volatility</div><div id="cdVol" class="fs-4 fw-bold tabular-nums text-warning">—</div></div></div>
+  <div class="col-6 col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Forecast Market</div><div id="cdFc" class="fs-5 fw-bold tabular-nums text-success">—</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">{{ chart_card("Historical Average Modal Price & Spread", "Min, Modal & Max INR/Quintal", "commHistChart", "350px") }}</div>
+  <div class="col-lg-4">{{ chart_card("Daily Market Arrivals", "Total reported quintals", "commArrChart", "350px") }}</div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const commName = "{{ commodity.name }}";
+  const [histRes, volRes] = await Promise.all([
+    window.AgriAPI.request(`/api/v1/prices/history?commodity=${encodeURIComponent(commName)}`),
+    window.AgriAPI.request(`/api/v1/volatility?commodity=${encodeURIComponent(commName)}&window=7`),
+  ]);
+  const s = histRes.series || [];
+  const dates = s.map((x) => x.date);
+  if (s.length) {
+    const modals = s.map((x) => x.modal_price);
+    const mean = modals.reduce((a, b) => a + b, 0) / modals.length;
+    document.getElementById("cdLatest").textContent = window.AgriAPI.formatINR(modals[modals.length - 1]);
+    document.getElementById("cdMean").textContent = window.AgriAPI.formatINR(mean);
+  }
+  if (volRes.available) {
+    document.getElementById("cdVol").textContent = `${volRes.latest_volatility_pct}% (${volRes.risk_category.level})`;
+  }
+  if (volRes.market) {
+    const fcRes = await window.AgriAPI.request(`/api/v1/forecast?commodity=${encodeURIComponent(commName)}&market=${encodeURIComponent(volRes.market)}&model=linear_regression&horizon=7`);
+    if (fcRes.available && fcRes.forecast.length) {
+      document.getElementById("cdFc").textContent = `${window.AgriAPI.formatINR(fcRes.forecast[fcRes.forecast.length - 1].predicted_price)} (${fcRes.predicted_direction})`;
+    }
+  }
+  window.AgriCharts.render("commHistChart", [
+    { x: dates, y: s.map((x) => x.max_price), type: "scatter", mode: "lines", name: "Max", line: { color: "#86EFAC", dash: "dot" } },
+    { x: dates, y: s.map((x) => x.modal_price), type: "scatter", mode: "lines", name: "Modal", line: { color: "#15803D", width: 2.5 } },
+    { x: dates, y: s.map((x) => x.min_price), type: "scatter", mode: "lines", name: "Min", line: { color: "#94A3B8", dash: "dot" } },
+  ]);
+  window.AgriCharts.render("commArrChart", [
+    { x: dates, y: s.map((x) => x.arrival_quantity), type: "bar", name: "Arrivals (qtl)", marker: { color: "#06B6D4" } },
+  ]);
+});
+</script>
+{% endblock %}

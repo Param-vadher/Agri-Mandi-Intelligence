@@ -1,0 +1,138 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import disclaimer_banner %}
+{% block title %}Arbitrage Matrix{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">NumPy Inter-Mandi Profit Matrix <span class="badge bg-primary-subtle text-primary">Trader Analytics</span></h4>
+    <p class="small text-muted-am mb-0">Pairwise vectorized matrix: <code>Net Advantage(i, j) = Price(j) − Price(i) − Freight(i, j)</code>. Diagonal &amp; missing cells are N/A.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <select id="mxCommodity" class="form-select form-select-sm" style="width:auto;">
+      {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <select id="mxMode" class="form-select form-select-sm" style="width:auto;">
+      <option value="margin_pct" selected>Net Margin (%)</option>
+      <option value="net_adv">Net Advantage (₹/qtl)</option>
+      <option value="freight">Transport Cost (₹/qtl)</option>
+    </select>
+    <input id="mxQty" type="number" class="form-control form-control-sm" value="50" min="1" style="width:85px;" />
+    <button id="mxLoadBtn" class="btn btn-sm btn-primary">Compute</button>
+    <button id="mxFullscreenBtn" type="button" class="btn btn-sm btn-outline-secondary" title="Fullscreen Matrix"><i class="bi bi-arrows-fullscreen"></i></button>
+    <a id="mxExportCsv" href="/api/v1/reports/export?report_type=arbitrage&fmt=csv&commodity=Onion" class="btn btn-sm btn-outline-success">Export CSV</a>
+  </div>
+</div>
+
+{{ disclaimer_banner() }}
+
+<div id="mxHeatmapCard" class="am-card mb-3">
+  <div id="mxSummaryBar" class="small text-muted-am mb-2">Computing NumPy broadcasting matrix...</div>
+  <div id="mxHeatmap" style="min-height:480px;"></div>
+</div>
+
+<div class="am-card">
+  <h6 class="fw-bold mb-3">Top Ranked Inter-Mandi Pairs</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Source (i)</th><th>Destination (j)</th>
+          <th class="text-end">Src Price</th><th class="text-end">Dst Price</th>
+          <th class="text-end">Freight/qtl</th><th class="text-end">Net Advantage</th>
+          <th class="text-end">Margin %</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="mxOppBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+let lastMatrixRes = null;
+
+function renderSelectedMatrix() {
+  if (!lastMatrixRes) return;
+  const mode = document.getElementById("mxMode").value;
+  let zData = lastMatrixRes.net_margin_pct_matrix;
+  let label = "Net Margin (%)";
+  let colorscale = [[0, "#DC2626"], [0.46, "#FCA5A5"], [0.5, "#FDE68A"], [0.65, "#86EFAC"], [1, "#15803D"]];
+  let zmid = 0;
+  let hoverTpl = "From %{y} → %{x}<br>Net Margin: %{z:.2f}%<extra></extra>";
+
+  if (mode === "net_adv") {
+    zData = lastMatrixRes.net_advantage_matrix;
+    label = "Net Advantage (₹/qtl)";
+    hoverTpl = "From %{y} → %{x}<br>Net Advantage: ₹%{z:.2f}/qtl<extra></extra>";
+  } else if (mode === "freight") {
+    zData = lastMatrixRes.freight_matrix;
+    label = "Freight (₹/qtl)";
+    colorscale = "Blues";
+    zmid = undefined;
+    hoverTpl = "From %{y} → %{x}<br>Freight: ₹%{z:.2f}/qtl<extra></extra>";
+  }
+
+  window.AgriCharts.render("mxHeatmap", [{
+    z: zData,
+    x: lastMatrixRes.markets,
+    y: lastMatrixRes.markets,
+    type: "heatmap",
+    colorscale,
+    zmid,
+    colorbar: { title: label },
+    hoverongaps: false,
+    hovertemplate: hoverTpl,
+  }], {
+    xaxis: { title: "Destination Mandi (j)", tickangle: -35 },
+    yaxis: { title: "Source Mandi (i)" },
+    margin: { t: 24, r: 24, b: 120, l: 140 },
+  });
+}
+
+async function loadMatrix() {
+  const comm = document.getElementById("mxCommodity").value;
+  const qty = document.getElementById("mxQty").value || 50;
+  document.getElementById("mxExportCsv").href = `/api/v1/reports/export?report_type=arbitrage&fmt=csv&commodity=${encodeURIComponent(comm)}`;
+  try {
+    const res = await window.AgriAPI.request(`/api/v1/arbitrage/matrix?commodity=${encodeURIComponent(comm)}&quantity_quintals=${qty}`);
+    lastMatrixRes = res;
+    const s = res.summary || {};
+    document.getElementById("mxSummaryBar").innerHTML =
+      `Evaluated <strong>${s.total_valid_pairs || 0}</strong> directed market pairs · Positive: <strong class="text-success">${s.positive_pairs || 0}</strong> · Above 12%: <strong class="text-primary">${s.above_threshold_pairs || 0}</strong> · Vehicle: ${window.AgriAPI.escapeHtml(res.vehicle_type)}`;
+
+    renderSelectedMatrix();
+
+    const esc = window.AgriAPI.escapeHtml;
+    document.getElementById("mxOppBody").innerHTML = (res.opportunities || []).map((o) => `
+      <tr>
+        <td class="fw-semibold">${esc(o.source_mandi)}</td>
+        <td class="fw-semibold">${esc(o.destination_mandi)}</td>
+        <td class="text-end num">₹${o.source_price}</td>
+        <td class="text-end num">₹${o.destination_price}</td>
+        <td class="text-end num">₹${o.freight_per_quintal}</td>
+        <td class="text-end num fw-bold">₹${o.net_advantage_per_quintal}</td>
+        <td class="text-end num fw-bold">${o.net_margin_pct}%</td>
+        <td><span class="am-badge-soft am-badge-${o.classification.badge}">${esc(o.classification.label)}</span></td>
+      </tr>`).join("");
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadMatrix();
+  document.getElementById("mxLoadBtn").addEventListener("click", loadMatrix);
+  document.getElementById("mxMode").addEventListener("change", renderSelectedMatrix);
+  document.getElementById("mxFullscreenBtn").addEventListener("click", () => {
+    const card = document.getElementById("mxHeatmapCard");
+    if (!document.fullscreenElement && card.requestFullscreen) {
+      card.requestFullscreen();
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+  });
+});
+</script>
+{% endblock %}

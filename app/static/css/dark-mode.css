@@ -1,0 +1,60 @@
+/* Dark Theme Overrides for Bootstrap, Tables, Modals, DataTables, and Vendor Controls */
+[data-theme="dark"] body {
+  background-color: var(--am-bg);
+  color: var(--am-text);
+}
+
+[data-theme="dark"] .card,
+[data-theme="dark"] .am-card,
+[data-theme="dark"] .modal-content,
+[data-theme="dark"] .dropdown-menu {
+  background-color: var(--am-surface);
+  color: var(--am-text);
+  border-color: var(--am-border);
+}
+
+[data-theme="dark"] .dropdown-item {
+  color: var(--am-text);
+}
+
+[data-theme="dark"] .dropdown-item:hover {
+  background-color: var(--am-surface-alt);
+}
+
+[data-theme="dark"] .table-light,
+[data-theme="dark"] .bg-light {
+  background-color: var(--am-surface-alt) !important;
+  color: var(--am-text) !important;
+}
+
+[data-theme="dark"] .am-card:hover {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(34, 197, 94, 0.25);
+}
+
+[data-theme="dark"] .btn-outline-secondary {
+  color: var(--am-text);
+  border-color: var(--am-border);
+}
+
+[data-theme="dark"] .btn-outline-secondary:hover {
+  background-color: var(--am-surface-alt);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .ts-control,
+[data-theme="dark"] .ts-dropdown {
+  background-color: var(--am-surface) !important;
+  color: var(--am-text) !important;
+  border-color: var(--am-border) !important;
+}
+
+[data-theme="dark"] .ts-dropdown .active {
+  background-color: var(--am-surface-alt) !important;
+  color: var(--am-text) !important;
+}
+
+[data-theme="dark"] .flatpickr-calendar {
+  background: var(--am-surface);
+  border-color: var(--am-border);
+  color: var(--am-text);
+}

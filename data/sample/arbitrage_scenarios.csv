@@ -1,0 +1,5 @@
+scenario_name,commodity,source_mandi,destination_mandi,source_modal_price_inr,destination_modal_price_inr,freight_per_quintal_inr,expected_net_advantage_inr,expected_net_margin_pct,classification
+Academic Unit Test Baseline,Onion,Lasalgaon APMC,Ahmedabad APMC,2000.0,2700.0,250.0,450.0,22.5,Above academic opportunity threshold (>12%)
+Positive Below Threshold,Wheat,Indore APMC,Pune APMC,2400.0,2800.0,220.0,180.0,7.5,Positive margin below threshold (0% - 12%)
+Break-Even Scenario,Potato,Agra APMC,Jaipur APMC,1600.0,1800.0,200.0,0.0,0.0,Break-even (0%)
+Negative Spread After Freight,Soybean,Ujjain APMC,Bengaluru APMC,4600.0,4850.0,420.0,-170.0,-3.7,Negative estimated margin (<0%)

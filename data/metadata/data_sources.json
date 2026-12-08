@@ -1,0 +1,34 @@
+{
+  "configured_sources": [
+    {
+      "name": "AgriMandi Synthetic Demo Generator",
+      "type": "demo",
+      "url": "https://agmarknet.gov.in/",
+      "notes": "Reproducible synthetic dataset (seed=42) covering 25 mandis, 20 commodities, 8 states."
+    },
+    {
+      "name": "AGMARKNET Portal",
+      "type": "html",
+      "url": "https://agmarknet.gov.in/",
+      "notes": "Official agricultural marketing information portal."
+    },
+    {
+      "name": "data.gov.in Open Government Data",
+      "type": "api",
+      "url": "https://www.data.gov.in/",
+      "notes": "Requires DATA_GOV_API_KEY and DATA_GOV_RESOURCE_ID."
+    },
+    {
+      "name": "CEDA Ashoka Agmarknet API",
+      "type": "api",
+      "url": "https://api.ceda.ashoka.edu.in/documentation/",
+      "notes": "Requires CEDA_API_KEY."
+    },
+    {
+      "name": "e-NAM",
+      "type": "reference",
+      "url": "https://www.enam.gov.in/",
+      "notes": "National Agriculture Market portal reference."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+vehicle_type,capacity_quintals,rate_per_km_inr,loading_per_qtl_inr,unloading_per_qtl_inr,toll_per_100km_inr,is_illustrative,notes
+Mini Truck (Tata Ace),15.0,18.0,16.0,16.0,120.0,True,Illustrative regional short-haul rate.
+Light Commercial Vehicle (LCV 407),40.0,26.0,15.0,15.0,160.0,True,Illustrative intra-state mandi transport.
+Medium Truck (6-Wheeler),90.0,38.0,14.0,14.0,220.0,True,Illustrative inter-district wholesale haulage.
+Heavy Truck (10-Wheeler),160.0,52.0,12.0,12.0,280.0,True,Illustrative inter-state long-haul freight.
+Multi-Axle Trailer,250.0,68.0,11.0,11.0,340.0,True,Illustrative bulk corridor freight rate.

@@ -1,0 +1,58 @@
+{% extends "app_shell.html" %}
+{% block title %}Market Directory{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold mb-1">APMC Market Directory</h4>
+    <p class="small text-muted-am mb-0">25 regional agricultural markets across 8 priority Indian states.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <select id="mktStateFilter" class="form-select form-select-sm">
+      <option value="">All States</option>
+      {% for s in states %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
+    </select>
+    <input id="mktSearch" type="search" class="form-control form-control-sm" placeholder="Search mandi or district..." />
+  </div>
+</div>
+
+<div id="mandiGrid" class="row g-3 am-stagger"></div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadMandis() {
+  const st = document.getElementById("mktStateFilter").value;
+  const sr = document.getElementById("mktSearch").value.trim();
+  const q = new URLSearchParams();
+  if (st) q.set("state", st);
+  if (sr) q.set("search", sr);
+  const res = await window.AgriAPI.request(`/api/v1/mandis?${q.toString()}`);
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("mandiGrid").innerHTML = res.items.map((m) => `
+    <div class="col-md-6 col-lg-4">
+      <div class="am-card am-hover-lift h-100 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="am-badge-soft am-badge-info">${esc(m.state)}</span>
+            <span class="small text-muted-am">${esc(m.market_code)}</span>
+          </div>
+          <h5 class="fw-bold mb-1">${esc(m.name)}</h5>
+          <div class="small text-muted-am mb-2">District: ${esc(m.district)}</div>
+          <div class="small mb-1"><strong>${m.commodity_count}</strong> Commodities · <strong>${m.record_count}</strong> Records</div>
+          <div class="small text-muted-am">Latest: ${esc(m.latest_date || "—")} · Coords: ${m.coordinates_verified ? "Verified" : "Approx. Demo"}</div>
+        </div>
+        <div class="mt-3 pt-3 border-top d-flex gap-2">
+          <a href="/markets/${encodeURIComponent(m.market_code)}" class="btn btn-sm btn-primary flex-grow-1">Market Profile</a>
+          <a href="/map?market=${encodeURIComponent(m.name)}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-geo-alt"></i></a>
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadMandis();
+  document.getElementById("mktStateFilter").addEventListener("change", loadMandis);
+  document.getElementById("mktSearch").addEventListener("input", loadMandis);
+});
+</script>
+{% endblock %}

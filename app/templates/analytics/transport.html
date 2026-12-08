@@ -1,0 +1,198 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card %}
+{% block title %}Transportation Calculator{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Transportation Cost Calculator</h4>
+  <p class="small text-muted-am mb-0">Server-side authoritative calculation using cached or OSRM road distances and illustrative freight assumptions.</p>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="am-card">
+      <h6 class="fw-bold mb-3">Route &amp; Expense Parameters</h6>
+      <form id="transportForm" class="row g-2">
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="trSrcMandi">Source Mandi</label>
+          <select id="trSrcMandi" class="form-select form-select-sm">
+            {% for m in mandis %}<option value="{{ m.id }}" {% if m.name == 'Lasalgaon APMC' %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="trDstMandi">Destination Mandi</label>
+          <select id="trDstMandi" class="form-select form-select-sm">
+            {% for m in mandis %}<option value="{{ m.id }}" {% if m.name == 'Ahmedabad APMC' %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="trVehicle">Vehicle Type</label>
+          <select id="trVehicle" class="form-select form-select-sm">
+            {% for v in vehicles %}<option value="{{ v.vehicle_type }}" data-rate="{{ v.rate_per_km_inr }}" data-cap="{{ v.capacity_quintals }}">{{ v.vehicle_type }} ({{ v.capacity_quintals }} qtl)</option>{% endfor %}
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="trQty">Quantity (Quintals)</label>
+          <input id="trQty" type="number" step="0.5" min="1" class="form-control form-control-sm" value="50" required />
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="trDist">Road Distance (km)</label>
+          <div class="input-group input-group-sm">
+            <input id="trDist" type="number" step="0.1" min="0" class="form-control" placeholder="Auto" />
+            <button type="button" id="trLookupDistBtn" class="btn btn-outline-secondary" title="Lookup road distance">Lookup</button>
+          </div>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="trRate">Rate (₹ / km)</label>
+          <input id="trRate" type="number" step="0.5" min="0" class="form-control form-control-sm" value="38" />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="trLoading">Loading (₹/qtl)</label>
+          <input id="trLoading" type="number" step="1" min="0" class="form-control form-control-sm" value="15" />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="trUnloading">Unloading (₹/qtl)</label>
+          <input id="trUnloading" type="number" step="1" min="0" class="form-control form-control-sm" value="15" />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="trPackaging">Packaging (₹/qtl)</label>
+          <input id="trPackaging" type="number" step="1" min="0" class="form-control form-control-sm" value="20" />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="trStorage">Storage (₹/qtl)</label>
+          <input id="trStorage" type="number" step="1" min="0" class="form-control form-control-sm" value="10" />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="trCommission">Commission (%)</label>
+          <input id="trCommission" type="number" step="0.1" min="0" max="20" class="form-control form-control-sm" value="2.0" />
+        </div>
+        <div class="col-4">
+          <label class="form-label small fw-semibold" for="trSpoilage">Spoilage (%)</label>
+          <input id="trSpoilage" type="number" step="0.1" min="0" max="50" class="form-control form-control-sm" value="1.0" />
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-semibold" for="trSrcPrice">Ref Crop Price (₹/qtl)</label>
+          <input id="trSrcPrice" type="number" step="10" min="0" class="form-control form-control-sm" value="2000" />
+        </div>
+        <div class="col-6 d-flex align-items-end">
+          <div class="form-check">
+            <input id="trRoundTrip" type="checkbox" class="form-check-input" />
+            <label for="trRoundTrip" class="form-check-label small">Include Round-Trip</label>
+          </div>
+        </div>
+        <div class="col-12 mt-2">
+          <div class="form-check form-switch mb-2">
+            <input id="trUseOsrm" type="checkbox" class="form-check-input" />
+            <label for="trUseOsrm" class="form-check-label small">Try live OSRM road routing API (fallback to cached)</label>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Calculate Transportation Cost</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div id="trWarnBox" class="alert alert-warning small d-none"></div>
+    <div class="row g-3 mb-3">
+      <div class="col-sm-4">
+        <div class="am-card text-center">
+          <div class="small text-muted-am">Total Freight</div>
+          <div id="trResTotalFreight" class="fs-4 fw-bold tabular-nums text-primary">—</div>
+        </div>
+      </div>
+      <div class="col-sm-4">
+        <div class="am-card text-center">
+          <div class="small text-muted-am">Freight / Quintal</div>
+          <div id="trResFreightQtl" class="fs-4 fw-bold tabular-nums text-success">—</div>
+        </div>
+      </div>
+      <div class="col-sm-4">
+        <div class="am-card text-center">
+          <div class="small text-muted-am">All-In Cost / Quintal</div>
+          <div id="trResAllInQtl" class="fs-4 fw-bold tabular-nums">—</div>
+        </div>
+      </div>
+    </div>
+    {{ chart_card("Cost Component Breakdown (INR)", "Pure freight vs handling, commissions & spoilage", "trBreakdownChart", "320px") }}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function lookupDistance() {
+  const s = document.getElementById("trSrcMandi").value;
+  const d = document.getElementById("trDstMandi").value;
+  const osrm = document.getElementById("trUseOsrm").checked;
+  try {
+    const res = await window.AgriAPI.request(`/api/v1/transport/distance?source_mandi_id=${s}&destination_mandi_id=${d}&use_osrm=${osrm}`);
+    if (res.distance_km !== null) {
+      document.getElementById("trDist").value = res.distance_km;
+      window.AgriAPI.toast(`Resolved ${res.distance_km} km (${res.source})`, "info");
+    } else {
+      window.AgriAPI.toast("Distance unavailable; enter manually.", "warning");
+    }
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+}
+
+async function runTransportCalc(e) {
+  if (e) e.preventDefault();
+  const distVal = document.getElementById("trDist").value;
+  const payload = {
+    source_mandi_id: parseInt(document.getElementById("trSrcMandi").value, 10),
+    destination_mandi_id: parseInt(document.getElementById("trDstMandi").value, 10),
+    distance_km: distVal ? parseFloat(distVal) : null,
+    use_osrm: document.getElementById("trUseOsrm").checked,
+    vehicle_type: document.getElementById("trVehicle").value,
+    quantity_quintals: parseFloat(document.getElementById("trQty").value),
+    rate_per_km_inr: parseFloat(document.getElementById("trRate").value),
+    round_trip: document.getElementById("trRoundTrip").checked,
+    loading_per_qtl_inr: parseFloat(document.getElementById("trLoading").value) || 0,
+    unloading_per_qtl_inr: parseFloat(document.getElementById("trUnloading").value) || 0,
+    packaging_per_qtl_inr: parseFloat(document.getElementById("trPackaging").value) || 0,
+    storage_per_qtl_inr: parseFloat(document.getElementById("trStorage").value) || 0,
+    commission_pct: parseFloat(document.getElementById("trCommission").value) || 0,
+    spoilage_pct: parseFloat(document.getElementById("trSpoilage").value) || 0,
+    source_modal_price: parseFloat(document.getElementById("trSrcPrice").value) || 0,
+  };
+  try {
+    const res = await window.AgriAPI.request("/api/v1/transport/calculate", { method: "POST", body: JSON.stringify(payload) });
+    if (!distVal) document.getElementById("trDist").value = res.one_way_distance_km;
+    document.getElementById("trResTotalFreight").textContent = window.AgriAPI.formatINR(res.total_freight_inr);
+    document.getElementById("trResFreightQtl").textContent = window.AgriAPI.formatINR(res.freight_per_quintal_inr);
+    document.getElementById("trResAllInQtl").textContent = window.AgriAPI.formatINR(res.all_in_cost_per_quintal_inr);
+
+    const warnBox = document.getElementById("trWarnBox");
+    if (res.capacity_warning) {
+      warnBox.textContent = res.capacity_warning;
+      warnBox.classList.remove("d-none");
+    } else {
+      warnBox.classList.add("d-none");
+    }
+
+    const hb = res.handling_breakdown_inr || {};
+    window.AgriCharts.render("trBreakdownChart", [{
+      x: ["Base Distance Freight", "Tolls", "Loading", "Unloading", "Packaging", "Storage", "Commission", "Spoilage"],
+      y: [res.base_distance_freight_inr, res.tolls_and_freight_extras_inr, hb.loading_total, hb.unloading_total, hb.packaging_total, hb.storage_total, hb.commission_total, hb.spoilage_total],
+      type: "bar",
+      marker: { color: ["#15803D", "#22C55E", "#06B6D4", "#3B82F6", "#8B5CF6", "#F59E0B", "#EC4899", "#EF4444"] },
+    }], { yaxis: { title: "INR (₹)" } });
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const veh = document.getElementById("trVehicle");
+  veh.addEventListener("change", () => {
+    const opt = veh.selectedOptions[0];
+    if (opt && opt.dataset.rate) document.getElementById("trRate").value = opt.dataset.rate;
+  });
+  document.getElementById("trLookupDistBtn").addEventListener("click", lookupDistance);
+  document.getElementById("transportForm").addEventListener("submit", runTransportCalc);
+  runTransportCalc();
+});
+</script>
+{% endblock %}

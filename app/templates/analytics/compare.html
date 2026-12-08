@@ -1,0 +1,136 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card, disclaimer_banner %}
+{% block title %}Compare Markets{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Multi-Market Comparison</h4>
+    <p class="small text-muted-am mb-0">Compare prices, arrivals, volatility, and freight-adjusted realization across selected mandis.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a id="cmpExportCsv" href="/api/v1/reports/export?report_type=market_comparison&fmt=csv&commodity=Onion" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+    <a id="cmpExportPdf" href="/api/v1/reports/export?report_type=market_comparison&fmt=pdf&commodity=Onion" class="btn btn-sm btn-primary">Export PDF</a>
+  </div>
+</div>
+{{ disclaimer_banner() }}
+
+<div class="am-card mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="cmpCommodity">Commodity</label>
+      <select id="cmpCommodity" class="form-select form-select-sm">
+        {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold" for="cmpMarkets">Select Mandis (2 or more)</label>
+      <select id="cmpMarkets" multiple class="form-select form-select-sm">
+        {% for m in mandis %}
+        <option value="{{ m.name }}" {% if m.name in ['Lasalgaon APMC', 'Ahmedabad APMC', 'Rajkot APMC', 'Pune APMC'] %}selected{% endif %}>{{ m.name }} ({{ m.state.name }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="cmpGrade">Grade Filter</label>
+      <select id="cmpGrade" class="form-select form-select-sm">
+        <option value="">Any Grade</option>
+        <option value="FAQ">FAQ</option>
+        <option value="Grade-A">Grade-A</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold" for="cmpQty">Quantity (qtl)</label>
+      <input id="cmpQty" type="number" class="form-control form-control-sm" value="50" min="1" />
+    </div>
+    <div class="col-md-2">
+      <button id="cmpRunBtn" class="btn btn-sm btn-primary w-100">Compare</button>
+    </div>
+  </div>
+</div>
+
+<div id="cmpWarnings" class="alert alert-warning small d-none"></div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">{{ chart_card("Modal vs Historical Average vs Net Selling Price", "INR / Quintal", "cmpBarChart", "330px") }}</div>
+  <div class="col-lg-6">{{ chart_card("90-Day Multi-Market Price Trajectory", "Historical modal prices", "cmpLineChart", "330px") }}</div>
+</div>
+
+<div class="am-card">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Mandi</th><th>State</th><th>Variety / Grade</th><th>Date</th>
+          <th class="text-end">Modal (₹)</th><th class="text-end">Hist Avg (₹)</th>
+          <th class="text-end">Daily Chg</th><th class="text-end">7d Vol</th>
+          <th class="text-end">Net Selling (₹)</th><th>Compatibility</th>
+        </tr>
+      </thead>
+      <tbody id="cmpTableBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+let cmpTom = null;
+async function runComparison() {
+  const comm = document.getElementById("cmpCommodity").value;
+  const grade = document.getElementById("cmpGrade").value;
+  const qty = document.getElementById("cmpQty").value || 50;
+  document.getElementById("cmpExportCsv").href = `/api/v1/reports/export?report_type=market_comparison&fmt=csv&commodity=${encodeURIComponent(comm)}`;
+  document.getElementById("cmpExportPdf").href = `/api/v1/reports/export?report_type=market_comparison&fmt=pdf&commodity=${encodeURIComponent(comm)}`;
+  const selected = cmpTom ? cmpTom.getValue() : Array.from(document.getElementById("cmpMarkets").selectedOptions).map((o) => o.value);
+  if (selected.length < 2) {
+    window.AgriAPI.toast("Select at least 2 mandis.", "warning");
+    return;
+  }
+  const q = new URLSearchParams({ commodity: comm, markets: selected.join(","), quantity_quintals: qty });
+  if (grade) q.set("grade", grade);
+  const res = await window.AgriAPI.request(`/api/v1/markets/compare?${q.toString()}`);
+  const warnEl = document.getElementById("cmpWarnings");
+  if ((res.warnings || []).length) {
+    warnEl.textContent = res.warnings.join(" | ");
+    warnEl.classList.remove("d-none");
+  } else {
+    warnEl.classList.add("d-none");
+  }
+
+  const mkts = res.markets || [];
+  window.AgriCharts.render("cmpBarChart", [
+    { x: mkts.map((m) => m.market_name), y: mkts.map((m) => m.modal_price), type: "bar", name: "Modal Price", marker: { color: "#15803D" } },
+    { x: mkts.map((m) => m.market_name), y: mkts.map((m) => m.historical_avg_price), type: "bar", name: "Hist Avg", marker: { color: "#94A3B8" } },
+    { x: mkts.map((m) => m.market_name), y: mkts.map((m) => m.transport_adjusted_net_price || m.modal_price), type: "bar", name: "Transport-Adj Net", marker: { color: "#06B6D4" } },
+  ], { barmode: "group" });
+
+  window.AgriCharts.render("cmpLineChart", (res.series || []).map((s) => ({
+    x: s.dates, y: s.modal_prices, type: "scatter", mode: "lines", name: s.market_name
+  })));
+
+  const esc = window.AgriAPI.escapeHtml;
+  document.getElementById("cmpTableBody").innerHTML = mkts.map((m) => `
+    <tr>
+      <td class="fw-semibold">${esc(m.market_name)}</td>
+      <td>${esc(m.state)}</td>
+      <td>${esc(m.variety)} · <span class="badge bg-secondary-subtle text-body">${esc(m.grade)}</span></td>
+      <td>${esc(m.reporting_date)}</td>
+      <td class="text-end num fw-bold">₹${m.modal_price}</td>
+      <td class="text-end num">₹${m.historical_avg_price}</td>
+      <td class="text-end num ${m.daily_change_pct >= 0 ? 'text-success' : 'text-danger'}">${m.daily_change_pct >= 0 ? '+' : ''}${m.daily_change_pct}%</td>
+      <td class="text-end num">${m.volatility_7d_pct ?? '—'}%</td>
+      <td class="text-end num fw-semibold text-primary">${m.transport_adjusted_net_price ? '₹' + m.transport_adjusted_net_price : 'Reference'}</td>
+      <td>${m.compatible ? '<span class="am-badge-soft am-badge-success">Compatible</span>' : '<span class="am-badge-soft am-badge-warning">' + esc((m.compatibility_notes || []).join(', ')) + '</span>'}</td>
+    </tr>`).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (typeof TomSelect !== "undefined") {
+    cmpTom = new TomSelect("#cmpMarkets", { maxItems: 8, plugins: ["remove_button"] });
+  }
+  runComparison();
+  document.getElementById("cmpRunBtn").addEventListener("click", runComparison);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import chart_card %}
+{% block title %}Price Volatility{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Price Volatility Analyzer</h4>
+    <p class="small text-muted-am mb-0">Logarithmic return volatility: <code>StdDev(ln(P<sub>t</sub> / P<sub>t-1</sub>)) × √W × 100</code>. Categories (&lt;5% Low, 5–15% Moderate, &gt;15% High) are project-defined thresholds.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <select id="volComm" class="form-select form-select-sm" style="width:auto;">
+      {% for c in commodities %}<option value="{{ c.name }}" {% if c.name == initial_commodity %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <select id="volMarket" class="form-select form-select-sm" style="width:auto;">
+      <option value="">Auto-select Highest Volatility Mandi</option>
+      {% for m in mandis %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
+    </select>
+    <select id="volWindow" class="form-select form-select-sm" style="width:auto;">
+      <option value="7" selected>7-Day Rolling</option>
+      <option value="14">14-Day Rolling</option>
+      <option value="30">30-Day Rolling</option>
+      <option value="90">90-Day Rolling</option>
+    </select>
+    <a id="volExportPdf" href="/api/v1/reports/export?report_type=volatility&fmt=pdf&commodity=Onion" class="btn btn-sm btn-outline-primary">Export PDF</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Latest Volatility</div><div id="volLatest" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Average Volatility</div><div id="volAvg" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Risk Category</div><div id="volRisk" class="mt-1">—</div></div></div>
+  <div class="col-md-3"><div class="am-card text-center"><div class="small text-muted-am">Missing Date Gaps</div><div id="volGaps" class="fs-4 fw-bold tabular-nums">—</div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">{{ chart_card("Rolling Volatility Over Time (%)", "Selected mandi log-return volatility", "volLineChart", "330px") }}</div>
+  <div class="col-lg-4">{{ chart_card("Log Return Distribution (%)", "Daily percentage price shifts", "volHistChart", "330px") }}</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">{{ chart_card("Cross-Mandi Risk Comparison (%)", "Latest rolling volatility across reporting mandis", "volMktBarChart", "320px") }}</div>
+  <div class="col-lg-5">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-2">Detected Return Spikes (|Z| ≥ 2.5)</h6>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 small">
+          <thead><tr><th>Date</th><th class="text-end">Modal (₹)</th><th class="text-end">Return</th><th class="text-end">Z-Score</th></tr></thead>
+          <tbody id="volSpikesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadVolatility() {
+  const c = document.getElementById("volComm").value;
+  const m = document.getElementById("volMarket").value;
+  const w = document.getElementById("volWindow").value;
+  document.getElementById("volExportPdf").href = `/api/v1/reports/export?report_type=volatility&fmt=pdf&commodity=${encodeURIComponent(c)}`;
+  const res = await window.AgriAPI.request(`/api/v1/volatility?commodity=${encodeURIComponent(c)}&market=${encodeURIComponent(m)}&window=${w}`);
+  if (!res.available) {
+    window.AgriAPI.toast(res.reason || "Insufficient data", "warning");
+    return;
+  }
+  document.getElementById("volLatest").textContent = res.latest_volatility_pct + "%";
+  document.getElementById("volAvg").textContent = res.average_volatility_pct + "%";
+  document.getElementById("volRisk").innerHTML = `<span class="am-badge-soft am-badge-${res.risk_category.badge}">${res.risk_category.level} Volatility</span>`;
+  document.getElementById("volGaps").textContent = res.missing_date_gaps;
+
+  const s = res.series || [];
+  window.AgriCharts.render("volLineChart", [{
+    x: s.map((x) => x.date), y: s.map((x) => x.volatility_pct), type: "scatter", mode: "lines", line: { color: "#F59E0B", width: 2.3 }, name: `${res.market} (${w}d Vol %)`
+  }]);
+  window.AgriCharts.render("volHistChart", [{
+    x: res.log_returns_pct || [], type: "histogram", marker: { color: "#15803D" }, name: "Log Returns %"
+  }]);
+  const mc = res.market_comparison || [];
+  window.AgriCharts.render("volMktBarChart", [{
+    x: mc.map((x) => x.market_name), y: mc.map((x) => x.latest_volatility_pct), type: "bar",
+    marker: { color: mc.map((x) => x.latest_volatility_pct > 15 ? "#EF4444" : x.latest_volatility_pct >= 5 ? "#F59E0B" : "#16A34A") }
+  }]);
+  document.getElementById("volSpikesBody").innerHTML = (res.spikes || []).map((sp) => `
+    <tr>
+      <td>${sp.date}</td>
+      <td class="text-end num">₹${sp.modal_price}</td>
+      <td class="text-end num ${sp.log_return_pct >= 0 ? 'text-success' : 'text-danger'}">${sp.log_return_pct}%</td>
+      <td class="text-end num fw-bold">${sp.z_score}</td>
+    </tr>`).join("") || '<tr><td colspan="4" class="text-center text-muted-am py-3">No extreme spikes (|Z| ≥ 2.5) detected.</td></tr>';
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadVolatility();
+  ["volComm", "volMarket", "volWindow"].forEach((id) => document.getElementById(id).addEventListener("change", loadVolatility));
+});
+</script>
+{% endblock %}

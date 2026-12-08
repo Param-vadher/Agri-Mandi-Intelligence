@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Error {{ status_code }}{% endblock %}
+{% block root_content %}
+<div class="container min-vh-100 d-flex align-items-center justify-content-center py-5">
+  <div class="am-card text-center p-5" style="max-width:520px;">
+    <img src="/static/images/illustrations/{{ 'error-500.svg' if status_code >= 500 else 'error-404.svg' }}" alt="Error illustration" class="img-fluid mb-3" style="max-height:170px;" />
+    <h2 class="fw-bold mb-2">{{ title | default('Page Unavailable') }}</h2>
+    <p class="text-muted-am mb-4">{{ detail | default('The requested resource could not be loaded.') }}</p>
+    <div class="d-flex justify-content-center gap-2">
+      <a href="/dashboard" class="btn btn-primary">Dashboard</a>
+      <a href="/" class="btn btn-outline-secondary">Home</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

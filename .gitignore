@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+
+# Environment & Secrets
+.env
+*.key
+*.pem
+
+# Databases & Local Storage
+data/app.db
+data/app.db-*
+data/raw/real/
+data/processed/real/
+data/backups/
+data/exports/
+data/uploads/
+data/model_artifacts/*.joblib
+logs/
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+tests/browser/screenshots/*.png
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

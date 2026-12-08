@@ -1,0 +1,72 @@
+{% extends "app_shell.html" %}
+{% block title %}Data Quality{% endblock %}
+{% block content %}
+<div class="mb-3">
+  <h4 class="fw-bold mb-1">Data Quality &amp; Regex Standardization Monitor</h4>
+  <p class="small text-muted-am mb-0">Live Python regex normalization, unit conversion, and quarantined invalid records.</p>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-md-4"><div class="am-card text-center"><div class="small text-muted-am">Standardization Rate</div><div class="fs-3 fw-bold text-success">{{ std_rate.standardization_rate_pct }}%</div></div></div>
+  <div class="col-md-4"><div class="am-card text-center"><div class="small text-muted-am">Clean Parquet Records</div><div class="fs-3 fw-bold text-primary">{{ "{:,}".format(summary.total_records) }}</div></div></div>
+  <div class="col-md-4"><div class="am-card text-center"><div class="small text-muted-am">Quarantined Rejected Rows</div><div class="fs-3 fw-bold text-warning">{{ rejected | length }}</div></div></div>
+</div>
+
+<!-- Live Regex & Unit Conversion Tester -->
+<div class="am-card mb-3">
+  <h6 class="fw-bold mb-2">Interactive Regex &amp; Unit Standardization Tester</h6>
+  <form id="regexTestForm" class="row g-2 align-items-end">
+    <div class="col-md-2"><label class="form-label small" for="rxComm">Raw Crop</label><input id="rxComm" class="form-control form-control-sm" value="Ground-Nut" /></div>
+    <div class="col-md-2"><label class="form-label small" for="rxGrade">Raw Grade</label><input id="rxGrade" class="form-control form-control-sm" value="F.A.Q." /></div>
+    <div class="col-md-3"><label class="form-label small" for="rxPrice">Raw Price</label><input id="rxPrice" class="form-control form-control-sm" value="₹500 per 20 kg" /></div>
+    <div class="col-md-2"><label class="form-label small" for="rxQty">Raw Arrival</label><input id="rxQty" class="form-control form-control-sm" value="4.5 tonnes" /></div>
+    <div class="col-md-2"><label class="form-label small" for="rxDate">Raw Date</label><input id="rxDate" class="form-control form-control-sm" value="06/12/2026" /></div>
+    <div class="col-md-1"><button type="submit" class="btn btn-sm btn-primary w-100">Test</button></div>
+  </form>
+  <div id="rxResultBox" class="small mt-3 p-2 rounded border bg-light bg-opacity-50 d-none"></div>
+</div>
+
+<div class="am-card">
+  <h6 class="fw-bold mb-2">Sample Rejected Records (Quarantined)</h6>
+  <div class="table-responsive">
+    <table class="table table-sm small mb-0">
+      <thead><tr><th>Batch ID</th><th>Source</th><th>Rejection Reason</th><th>Resolved</th></tr></thead>
+      <tbody>
+        {% for r in rejected %}
+        <tr>
+          <td><code>{{ r.batch_id }}</code></td>
+          <td>{{ r.source_name }}</td>
+          <td class="text-danger">{{ r.rejection_reason }}</td>
+          <td>{{ 'Yes' if r.resolved else 'Pending' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function runRegexPreview(e) {
+  if (e) e.preventDefault();
+  const res = await window.AgriAPI.request("/api/v1/tools/standardize-preview", {
+    method: "POST",
+    body: JSON.stringify({
+      commodity: document.getElementById("rxComm").value,
+      grade: document.getElementById("rxGrade").value,
+      price: document.getElementById("rxPrice").value,
+      quantity: document.getElementById("rxQty").value,
+      reporting_date: document.getElementById("rxDate").value,
+    }),
+  });
+  const esc = window.AgriAPI.escapeHtml;
+  const box = document.getElementById("rxResultBox");
+  box.classList.remove("d-none");
+  box.innerHTML = `<strong>Standardized:</strong> Crop=<code>${esc(res.commodity_standardized)}</code> (${res.commodity_mapped ? "Mapped" : "Unmapped"}) · Grade=<code>${esc(res.grade_standardized)}</code> · Price=<code>₹${res.price_per_quintal_inr}/qtl</code> · Arrival=<code>${res.quantity_quintals} qtl</code> · Date=<code>${esc(res.date_standardized)}</code>`;
+}
+document.addEventListener("DOMContentLoaded", () => {
+  runRegexPreview();
+  document.getElementById("regexTestForm").addEventListener("submit", runRegexPreview);
+});
+</script>
+{% endblock %}

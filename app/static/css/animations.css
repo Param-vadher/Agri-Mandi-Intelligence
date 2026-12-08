@@ -1,0 +1,115 @@
+/* Reusable Transitions, Hover Elevations, Skeletons, and Motion Accessibility */
+@keyframes amFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes amPulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.45;
+  }
+}
+
+@keyframes amShimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+
+@keyframes amTicker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.am-fade-in {
+  animation: amFadeUp 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.am-stagger > * {
+  animation: amFadeUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.am-stagger > *:nth-child(2) { animation-delay: 45ms; }
+.am-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.am-stagger > *:nth-child(4) { animation-delay: 135ms; }
+.am-stagger > *:nth-child(5) { animation-delay: 180ms; }
+.am-stagger > *:nth-child(6) { animation-delay: 225ms; }
+
+.am-hover-lift {
+  transition: transform var(--am-transition), box-shadow var(--am-transition), border-color var(--am-transition);
+}
+.am-hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--am-shadow-md);
+  border-color: rgba(34, 197, 94, 0.4);
+}
+
+.am-icon-nudge i,
+.am-icon-nudge svg {
+  transition: transform var(--am-transition);
+}
+.am-icon-nudge:hover i,
+.am-icon-nudge:hover svg {
+  transform: translateX(3px);
+}
+
+.am-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background-color: var(--am-secondary);
+  animation: amPulseDot 2.2s infinite ease-in-out;
+}
+
+.am-skeleton {
+  background: linear-gradient(90deg, var(--am-surface-alt) 25%, var(--am-border) 50%, var(--am-surface-alt) 75%);
+  background-size: 800px 100%;
+  animation: amShimmer 1.4s infinite linear;
+  border-radius: var(--am-radius-sm);
+}
+
+.am-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, var(--am-primary), var(--am-lime));
+  z-index: 2000;
+  transition: width 80ms linear;
+}
+
+.am-ripple {
+  position: absolute;
+  border-radius: 50%;
+  transform: scale(0);
+  animation: amRippleAnim 520ms linear;
+  background: rgba(255, 255, 255, 0.38);
+  pointer-events: none;
+}
+
+@keyframes amRippleAnim {
+  to {
+    transform: scale(3.5);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

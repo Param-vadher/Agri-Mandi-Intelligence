@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 420" fill="none">
+  <rect width="480" height="420" rx="28" fill="#0D2618"/>
+  <circle cx="380" cy="90" r="110" fill="#15803D" opacity="0.25"/>
+  <circle cx="110" cy="340" r="130" fill="#10B981" opacity="0.18"/>
+  <rect x="44" y="64" width="392" height="220" rx="18" fill="#112D1E" stroke="#22C55E" stroke-opacity="0.35"/>
+  <path d="M72 230L138 190L198 206L266 138L332 154L404 98" stroke="#22C55E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="266" cy="138" r="6" fill="#84CC16"/>
+  <circle cx="404" cy="98" r="7" fill="#FDE047"/>
+  <rect x="72" y="248" width="24" height="16" rx="4" fill="#10B981" opacity="0.5"/>
+  <rect x="110" y="236" width="24" height="28" rx="4" fill="#10B981" opacity="0.7"/>
+  <rect x="148" y="224" width="24" height="40" rx="4" fill="#22C55E" opacity="0.85"/>
+  <rect x="186" y="210" width="24" height="54" rx="4" fill="#84CC16"/>
+  <rect x="44" y="308" width="184" height="68" rx="14" fill="#153825" stroke="#22C55E" stroke-opacity="0.3"/>
+  <text x="64" y="336" font-family="Inter, sans-serif" font-size="12" fill="#94A3B8">NET ARBITRAGE SPREAD</text>
+  <text x="64" y="362" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#22C55E">+22.5% Est.</text>
+  <rect x="252" y="308" width="184" height="68" rx="14" fill="#153825" stroke="#06B6D4" stroke-opacity="0.3"/>
+  <text x="272" y="336" font-family="Inter, sans-serif" font-size="12" fill="#94A3B8">MARKETS TRACKED</text>
+  <text x="272" y="362" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#F1F5F9">25 APMCs</text>
+</svg>

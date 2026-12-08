@@ -1,0 +1,232 @@
+{% extends "app_shell.html" %}
+{% from "components/macros.html" import stat_card, chart_card, disclaimer_banner %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1">Market Intelligence Dashboard</h4>
+    <p class="small text-muted-am mb-0">Live analytics computed directly from stored historical Parquet &amp; SQLite records.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <label for="dashCommoditySelect" class="small fw-semibold text-muted-am">Focus Commodity:</label>
+    <select id="dashCommoditySelect" class="form-select form-select-sm" style="min-width:160px;">
+      {% for c in commodities %}
+      <option value="{{ c.name }}" {% if c.name == 'Onion' %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+{{ disclaimer_banner() }}
+
+<!-- 8 Calculated KPI Cards -->
+<div class="row g-3 mb-4 am-stagger">
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Total Commodities", "kpiCommodities", "bi-basket2-fill", "Tracked crops") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Total Mandis", "kpiMandis", "bi-shop", "APMC identities") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("States Covered", "kpiStates", "bi-map-fill", "Regional coverage") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Historical Records", "kpiRecords", "bi-database-fill", "Parquet partitions") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Latest Reporting Date", "kpiLatestDate", "bi-calendar-check", "Most recent entry") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Positive Arbitrage", "kpiPosArb", "bi-arrow-left-right", "Net margin > 0%") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Opportunities > 12%", "kpiAbove12", "bi-lightning-charge-fill", "Academic threshold") }}</div>
+  <div class="col-6 col-md-4 col-xl-3">{{ stat_card("Collection Success", "kpiSuccessRate", "bi-check2-circle", "Validated ingestion") }}</div>
+</div>
+
+<!-- Row 1: Trend Line + Category Donut -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">{{ chart_card("Multi-Market Commodity Price Trend", "Last 30 reporting days (INR / Quintal)", "chartTrendLine", "340px") }}</div>
+  <div class="col-lg-4">{{ chart_card("Category Distribution", "Records across crop categories", "chartCategoryDonut", "340px") }}</div>
+</div>
+
+<!-- Row 2: Min/Max/Modal Bar + 7-Day Volatility -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">{{ chart_card("Min, Modal & Max Price Comparison", "Recent 3-day average across commodities", "chartMinMaxModal", "340px") }}</div>
+  <div class="col-lg-5">{{ chart_card("7-Day Rolling Volatility (%)", "StdDev(log returns) × √7 × 100", "chartVolatilityBar", "340px") }}</div>
+</div>
+
+<!-- Row 3: Arrival Quantity + Arbitrage Heatmap -->
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">{{ chart_card("Recent Arrival Quantities", "Total reported quintals by crop", "chartArrivalsBar", "340px") }}</div>
+  <div class="col-lg-7">{{ chart_card("Inter-Mandi Net Margin Heatmap (%)", "Benchmark ₹250/qtl freight illustration (Top 10 Mandis)", "chartArbHeatmap", "340px") }}</div>
+</div>
+
+<!-- Row 3B: Forecast Preview -->
+<div class="row g-3 mb-3">
+  <div class="col-12">
+    {{ chart_card("7-Day Price Forecast Preview", "Walk-forward Linear Regression trajectory for primary reporting mandi", "chartForecastPreview", "300px") }}
+  </div>
+</div>
+
+<!-- Row 4: Gainers, Losers & Ingestion History -->
+<div class="row g-3 mb-3">
+  <div class="col-md-6 col-lg-4">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-graph-up-arrow text-success me-2"></i>Top Price Gainers</h6>
+      <div id="gainersList" class="d-grid gap-2 small"></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-lg-4">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-graph-down-arrow text-danger me-2"></i>Top Price Losers</h6>
+      <div id="losersList" class="d-grid gap-2 small"></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="am-card h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Data Ingestion History</h6>
+      <div id="ingestionList" class="d-grid gap-2 small"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 5: Recent Mandi Price Table -->
+<div class="am-card">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">Recent Published Mandi Records</h6>
+    <a href="/prices" class="btn btn-sm btn-outline-primary">Full Price Explorer</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Date</th><th>Commodity</th><th>Mandi</th><th>State</th><th>Grade</th>
+          <th class="text-end">Min (₹)</th><th class="text-end">Modal (₹)</th><th class="text-end">Max (₹)</th><th class="text-end">Arrival (qtl)</th>
+        </tr>
+      </thead>
+      <tbody id="recentPricesBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts_extra %}
+<script>
+async function loadDashboard() {
+  const comm = document.getElementById("dashCommoditySelect").value;
+  try {
+    const data = await window.AgriAPI.request(`/api/v1/dashboard/summary?commodity=${encodeURIComponent(comm)}`);
+    const k = data.kpis || {};
+    window.animateKpiCounter("kpiCommodities", k.total_commodities || 0, 0);
+    window.animateKpiCounter("kpiMandis", k.total_mandis || 0, 0);
+    window.animateKpiCounter("kpiStates", k.total_states || 0, 0);
+    window.animateKpiCounter("kpiRecords", k.total_records || 0, 0);
+    document.getElementById("kpiLatestDate").textContent = k.latest_reporting_date || "—";
+    window.animateKpiCounter("kpiPosArb", k.positive_arbitrage_opportunities || 0, 0);
+    window.animateKpiCounter("kpiAbove12", k.opportunities_above_12_pct || 0, 0);
+    window.animateKpiCounter("kpiSuccessRate", k.collection_success_rate_pct || 0, 1, "%");
+
+    const ch = data.charts || {};
+    // 1. Trend line
+    const palette = ["#15803D", "#06B6D4", "#F59E0B", "#8B5CF6"];
+    const trendTraces = (ch.trend_series || []).map((s, idx) => ({
+      x: s.dates, y: s.prices, type: "scatter", mode: "lines+markers",
+      name: s.market, line: { color: palette[idx % palette.length], width: 2.3 }, marker: { size: 4 },
+    }));
+    window.AgriCharts.render("chartTrendLine", trendTraces, { yaxis: { title: "INR / Quintal" } });
+
+    // 2. Category donut
+    const cd = ch.category_distribution || {};
+    window.AgriCharts.render("chartCategoryDonut", [{
+      labels: cd.labels || [], values: cd.values || [], type: "pie", hole: 0.56,
+      marker: { colors: ["#15803D", "#22C55E", "#10B981", "#06B6D4", "#F59E0B", "#84CC16"] },
+    }], { margin: { t: 20, b: 20, l: 20, r: 20 } });
+
+    // 3. Min/Max/Modal comparison
+    const cb = ch.commodity_bars || {};
+    const topN = 10;
+    const comms = (cb.commodities || []).slice(0, topN);
+    window.AgriCharts.render("chartMinMaxModal", [
+      { x: comms, y: (cb.min_prices || []).slice(0, topN), type: "bar", name: "Min", marker: { color: "#94A3B8" } },
+      { x: comms, y: (cb.modal_prices || []).slice(0, topN), type: "bar", name: "Modal", marker: { color: "#15803D" } },
+      { x: comms, y: (cb.max_prices || []).slice(0, topN), type: "bar", name: "Max", marker: { color: "#22C55E" } },
+    ], { barmode: "group" });
+
+    // 4. Volatility bar
+    const vb = ch.volatility_bars || [];
+    window.AgriCharts.render("chartVolatilityBar", [{
+      x: vb.map((v) => v.commodity),
+      y: vb.map((v) => v.volatility_7d_pct),
+      type: "bar",
+      marker: {
+        color: vb.map((v) => v.volatility_7d_pct > 15 ? "#EF4444" : v.volatility_7d_pct >= 5 ? "#F59E0B" : "#16A34A"),
+      },
+    }], { yaxis: { title: "7-Day Vol (%)" } });
+
+    // 5. Arrivals bar
+    window.AgriCharts.render("chartArrivalsBar", [{
+      x: comms,
+      y: (cb.arrivals || []).slice(0, topN),
+      type: "bar",
+      marker: { color: "#06B6D4" },
+    }], { yaxis: { title: "Quintals" } });
+
+    // 6. Arbitrage heatmap
+    const hm = ch.arbitrage_heatmap || {};
+    if ((hm.markets || []).length >= 2) {
+      window.AgriCharts.render("chartArbHeatmap", [{
+        z: hm.net_margin_pct_matrix,
+        x: hm.markets,
+        y: hm.markets,
+        type: "heatmap",
+        colorscale: [[0, "#EF4444"], [0.45, "#FDE68A"], [0.55, "#DCFCE7"], [1, "#15803D"]],
+        zmid: 0,
+        hoverongaps: false,
+      }], { margin: { t: 20, b: 95, l: 115, r: 20 } });
+    }
+
+    // 7. Forecast Preview
+    const fp = ch.forecast_preview || {};
+    if (fp.available && (fp.history || []).length) {
+      const hDates = fp.history.map((x) => x.date);
+      const hPrices = fp.history.map((x) => x.modal_price);
+      const fDates = [hDates[hDates.length - 1], ...(fp.forecast || []).map((x) => x.date)];
+      const fPrices = [hPrices[hPrices.length - 1], ...(fp.forecast || []).map((x) => x.predicted_price)];
+      window.AgriCharts.render("chartForecastPreview", [
+        { x: hDates, y: hPrices, type: "scatter", mode: "lines", name: `${fp.market_name} Actual`, line: { color: "#15803D", width: 2.3 } },
+        { x: fDates, y: fPrices, type: "scatter", mode: "lines+markers", name: `${fp.model_name} (${fp.predicted_direction})`, line: { color: "#F59E0B", width: 2.4, dash: "dash" } },
+      ], { yaxis: { title: "INR / Quintal" } });
+    }
+
+    // Gainers / Losers / Ingestion
+    const esc = window.AgriAPI.escapeHtml;
+    document.getElementById("gainersList").innerHTML = (ch.top_gainers || []).map((g) => `
+      <div class="d-flex justify-content-between align-items-center p-2 rounded border">
+        <span><strong>${esc(g.commodity)}</strong><div class="text-muted-am">₹${g.modal_price}</div></span>
+        <span class="am-badge-soft am-badge-success">+${g.change_pct}%</span>
+      </div>`).join("");
+
+    document.getElementById("losersList").innerHTML = (ch.top_losers || []).map((g) => `
+      <div class="d-flex justify-content-between align-items-center p-2 rounded border">
+        <span><strong>${esc(g.commodity)}</strong><div class="text-muted-am">₹${g.modal_price}</div></span>
+        <span class="am-badge-soft am-badge-danger">${g.change_pct}%</span>
+      </div>`).join("");
+
+    document.getElementById("ingestionList").innerHTML = (data.ingestion_history || []).map((b) => `
+      <div class="p-2 rounded border">
+        <div class="d-flex justify-content-between"><strong>${esc(b.source_name)}</strong><span class="text-success fw-semibold">${b.valid_count} rows</span></div>
+        <div class="text-muted-am">${b.throughput_rec_per_sec} rec/s · ${esc(b.batch_id)}</div>
+      </div>`).join("");
+
+    document.getElementById("recentPricesBody").innerHTML = (data.recent_prices || []).map((r) => `
+      <tr>
+        <td>${esc(r.reporting_date)}</td>
+        <td><a href="/commodities/${encodeURIComponent(r.commodity_name)}" class="fw-semibold">${esc(r.commodity_name)}</a></td>
+        <td>${esc(r.market_name)}</td>
+        <td>${esc(r.state)}</td>
+        <td><span class="badge bg-secondary-subtle text-body">${esc(r.grade)}</span></td>
+        <td class="text-end num">₹${Number(r.min_price).toLocaleString("en-IN")}</td>
+        <td class="text-end num fw-bold text-primary">₹${Number(r.modal_price).toLocaleString("en-IN")}</td>
+        <td class="text-end num">₹${Number(r.max_price).toLocaleString("en-IN")}</td>
+        <td class="text-end num">${r.arrival_quantity ?? "—"}</td>
+      </tr>`).join("");
+  } catch (err) {
+    window.AgriAPI.toast(err.message, "error");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadDashboard();
+  document.getElementById("dashCommoditySelect")?.addEventListener("change", loadDashboard);
+});
+</script>
+{% endblock %}
