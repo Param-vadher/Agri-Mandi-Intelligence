@@ -10,7 +10,9 @@ AgriMandi Intelligence applies defense-in-depth protections across authenticatio
 - **Argon2id Hashing:** `argon2-cffi` (`time_cost=3`, `memory_cost=65536`, `parallelism=2`, `Type.ID`). Plaintext passwords are never stored or logged.
 - **Password Policy:** Minimum 8 characters with complexity checks, plus explicit support for long passphrases (`>= 14` characters).
 - **Generic Failure Messages:** Login errors never disclose whether username/email exists; password reset requests return identical responses for existing and unknown emails.
-- **Rate Limiting:** Sliding-window in-memory rate limiter (`5` failed attempts / `300s` per IP+identifier on login).
+- **Role-Based Access Control:** Backend FastAPI dependencies (`get_current_user`, `require_trader_or_admin`, `require_admin`) protect every `/api/v1/` data endpoint, workspace route, and page route independently of UI visibility (`farmer`/`trader` blocked from `/admin`, `/data-sources`, and `/data-quality`).
+- **Rate Limiting:** Sliding-window in-memory rate limiter enforced on login (`5` failed attempts / `300s`), registration (`10` / `300s`), forgot-password (`5` / `300s`), password reset verification (`5` / `300s`), and contact form (`5` / `300s`).
+- **Response & Cache Hardening:** `Cache-Control: no-store, no-cache, must-revalidate, private`, `Pragma: no-cache`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, automatic `Secure` cookies over HTTPS / `X-Forwarded-Proto: https`, and disabled `/docs`, `/redoc`, and `/openapi.json` when `APP_ENV=production`.
 - **Password Reset Tokens:** Cryptographically random (`secrets.token_urlsafe(32)`), stored as SHA-256 digests, single-use (`is_used`), and short-lived (`30` minutes).
 
 ### 2. Sessions, Cookies & CSRF

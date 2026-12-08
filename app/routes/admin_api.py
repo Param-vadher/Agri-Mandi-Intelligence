@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.analytics.evaluation_metrics import EvaluationMetrics
+from app.config import get_settings
 from app.core.permissions import record_audit_log, require_admin, verify_csrf
 from app.core.sessions import revoke_all_user_sessions
 from app.crawlers.csv_importer import CSVImporter
@@ -199,6 +200,25 @@ def trigger_data_collection(
     return res
 
 
+async def _read_bounded_upload(file: UploadFile) -> bytes:
+    """Read uploaded file in chunks and abort early if it exceeds MAX_UPLOAD_SIZE."""
+    max_bytes = get_settings().MAX_UPLOAD_SIZE
+    chunks = []
+    total = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"Uploaded file exceeds maximum limit of {max_bytes // (1024 * 1024)} MB.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @router.post("/import-data")
 async def import_csv_or_excel(
     request: Request,
@@ -209,7 +229,7 @@ async def import_csv_or_excel(
     _csrf: None = Depends(verify_csrf),
 ):
     """Securely validate and ingest an uploaded CSV or macro-free XLSX file."""
-    content = await file.read()
+    content = await _read_bounded_upload(file)
     importer = CSVImporter()
     saved_path = importer.validate_upload_file(file.filename or "", content)
     raw_records = importer.parse_file(saved_path, source_name="Admin CSV/Excel Upload")
@@ -540,7 +560,7 @@ async def preview_csv_or_excel(
     _csrf: None = Depends(verify_csrf),
 ):
     """Validate and preview uploaded CSV/XLSX records before ingestion."""
-    content = await file.read()
+    content = await _read_bounded_upload(file)
     importer = CSVImporter()
     saved_path = importer.validate_upload_file(file.filename or "", content)
     raw_records = importer.parse_file(saved_path, source_name="Preview")

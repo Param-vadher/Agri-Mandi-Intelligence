@@ -36,6 +36,7 @@ def list_commodities(
     search: Optional[str] = None,
     mode: Optional[str] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """List commodities with latest available modal price and reporting mandi counts."""
     dm = _data_mode(mode)
@@ -114,6 +115,7 @@ def list_mandis(
     search: Optional[str] = None,
     mode: Optional[str] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """List mandi markets with state, district, coordinates, and reporting summary."""
     dm = _data_mode(mode)
@@ -178,6 +180,7 @@ def query_prices_paginated(
     page_size: int = Query(default=25, ge=1, le=200),
     mode: Optional[str] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """Server-side paginated, searchable, filterable mandi price table."""
     dm = _data_mode(mode)
@@ -271,7 +274,7 @@ def query_prices_paginated(
 
 
 @router.get("/prices/filters")
-def price_filter_options(mode: Optional[str] = None):
+def price_filter_options(mode: Optional[str] = None, _user: User = Depends(get_current_user)):
     """Return distinct filter options for the Mandi Prices explorer."""
     dm = _data_mode(mode)
     df = MandiHistoryStore().query_prices(
@@ -295,6 +298,7 @@ def latest_prices(
     commodity: Optional[str] = None,
     limit: int = Query(default=25, ge=1, le=200),
     mode: Optional[str] = None,
+    _user: User = Depends(get_current_user),
 ):
     """Latest published modal price per (commodity, market) pair."""
     dm = _data_mode(mode)
@@ -315,6 +319,7 @@ def price_history(
     start_date: Optional[date] = None,
     end_date: Optional[date] = None,
     mode: Optional[str] = None,
+    _user: User = Depends(get_current_user),
 ):
     """Historical time-series for a commodity (optionally filtered to a specific mandi)."""
     dm = _data_mode(mode)
@@ -391,7 +396,7 @@ def compare_markets(
 
 
 @router.get("/transport/vehicles")
-def list_transport_vehicles(db: Session = Depends(get_db)):
+def list_transport_vehicles(db: Session = Depends(get_db), _user: User = Depends(get_current_user)):
     rates = db.query(TransportRate).order_by(TransportRate.capacity_quintals.asc()).all()
     return {
         "items": [

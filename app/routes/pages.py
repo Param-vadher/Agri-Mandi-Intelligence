@@ -506,6 +506,8 @@ def data_sources_page(request: Request, db: Session = Depends(get_db), user: Opt
     redir = _require_page_user(request, user)
     if redir:
         return redir
+    if not user.has_role("admin"):
+        raise HTTPException(status_code=403, detail="Administrator authorization required.")
     ctx = _base_context(request, db, user, "sources", "Data Sources")
     ctx["sources"] = db.query(DataSource).all()
     ctx["batches"] = db.query(IngestionBatch).order_by(IngestionBatch.created_at.desc()).limit(15).all()
@@ -517,6 +519,8 @@ def data_quality_page(request: Request, db: Session = Depends(get_db), user: Opt
     redir = _require_page_user(request, user)
     if redir:
         return redir
+    if not user.has_role("admin"):
+        raise HTTPException(status_code=403, detail="Administrator authorization required.")
     settings = get_settings()
     raw_json = settings.sample_dir / "raw_mandi_prices.json"
     names = []

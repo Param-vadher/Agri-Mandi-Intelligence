@@ -366,6 +366,16 @@ def reset_password(
 ):
     """Reset password using an unexpired, single-use token."""
     settings = get_settings()
+    client_ip = request.client.host if request.client else "unknown"
+    allowed, retry_after = rate_limiter.check_and_record(
+        f"reset:{client_ip}", max_attempts=5, window_seconds=300
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many password reset attempts. Retry after {retry_after} seconds.",
+        )
+
     ok, msg = validate_password_strength(payload.new_password, settings.PASSWORD_MIN_LENGTH)
     if not ok:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=msg)

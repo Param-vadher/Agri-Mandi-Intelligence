@@ -28,6 +28,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
         response = await call_next(request)
 
+        # Upgrade cookie Secure attribute automatically when behind HTTPS/TLS
+        forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+        is_https = request.url.scheme == "https" or forwarded_proto == "https"
+        cookie_secure = settings.SESSION_COOKIE_SECURE or is_https
+
         # Ensure CSRF cookie exists on GET responses for forms/AJAX
         existing_csrf = request.cookies.get(settings.CSRF_COOKIE_NAME)
         if not verify_csrf_token(existing_csrf):
@@ -38,11 +43,17 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 value=csrf_token,
                 httponly=False,  # Readable by same-origin JS to send in X-CSRF-Token header
                 samesite=settings.SESSION_COOKIE_SAMESITE,
-                secure=settings.SESSION_COOKIE_SECURE,
+                secure=cookie_secure,
                 path="/",
             )
         else:
             request.state.csrf_token = existing_csrf
+
+        # Prevent browser/proxy caching of API payloads and authenticated views
+        if request.url.path.startswith("/api/") or settings.SESSION_COOKIE_NAME in request.cookies:
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
 
         # Content Security Policy compatible with local vendor libs and Plotly/Leaflet inline styles
         csp = (
@@ -61,6 +72,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
-        if settings.is_production and settings.SESSION_COOKIE_SECURE:
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+        response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+        if settings.is_production and cookie_secure:
             response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response

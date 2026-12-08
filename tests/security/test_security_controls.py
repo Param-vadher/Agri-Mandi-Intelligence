@@ -12,8 +12,23 @@ from tests.conftest import create_test_user, csrf_headers, login_client
 
 
 def test_unauthenticated_access_blocked(client):
-    assert client.get("/api/v1/auth/me").status_code == 401
-    assert client.get("/api/v1/admin/users").status_code == 401
+    for endpoint in (
+        "/api/v1/auth/me",
+        "/api/v1/admin/users",
+        "/api/v1/commodities",
+        "/api/v1/mandis",
+        "/api/v1/prices",
+        "/api/v1/prices/filters",
+        "/api/v1/prices/latest",
+        "/api/v1/prices/history?commodity=Onion",
+        "/api/v1/transport/vehicles",
+        "/api/v1/dashboard/summary",
+        "/api/v1/volatility?commodity=Onion",
+        "/api/v1/forecast?commodity=Onion&market=Lasalgaon%20APMC",
+        "/api/v1/evaluation?commodity=Onion",
+    ):
+        assert client.get(endpoint).status_code == 401, f"Expected 401 for {endpoint}"
+
     page_resp = client.get("/dashboard", follow_redirects=False)
     assert page_resp.status_code == 302
     assert "/login" in page_resp.headers["location"]
@@ -39,17 +54,21 @@ def test_rbac_enforcement_farmer_vs_trader_vs_admin(client, db_session):
     farmer, f_pwd = create_test_user(db_session, "farmer")
     login_client(client, farmer.username, f_pwd)
 
-    # Farmer blocked from Trader-only & Admin-only endpoints
+    # Farmer blocked from Trader-only & Admin-only endpoints and internal ETL pages
     assert client.get("/api/v1/arbitrage/matrix").status_code == 403
     assert client.get("/api/v1/elasticity").status_code == 403
     assert client.get("/api/v1/admin/users").status_code == 403
     assert client.get("/admin", follow_redirects=False).status_code == 403
+    assert client.get("/data-sources", follow_redirects=False).status_code == 403
+    assert client.get("/data-quality", follow_redirects=False).status_code == 403
 
-    # Trader allowed on matrix/elasticity, blocked on Admin
+    # Trader allowed on matrix/elasticity, blocked on Admin & internal ETL pages
     trader, t_pwd = create_test_user(db_session, "trader")
     login_client(client, trader.username, t_pwd)
     assert client.get("/api/v1/arbitrage/matrix?commodity=Onion").status_code == 200
     assert client.get("/api/v1/admin/users").status_code == 403
+    assert client.get("/data-sources", follow_redirects=False).status_code == 403
+    assert client.get("/data-quality", follow_redirects=False).status_code == 403
 
 
 def test_object_ownership_isolation(client, db_session):
@@ -154,9 +173,33 @@ def test_outbound_ssrf_and_spreadsheet_formula_sanitization_and_headers(client):
     assert sanitize_spreadsheet_cell("@SUM(1,2)").startswith("'")
     assert sanitize_spreadsheet_cell("Rajkot APMC") == "Rajkot APMC"
 
-    # Security headers
+    # Security headers & no-store caching on API responses
     resp = client.get("/")
     assert "Content-Security-Policy" in resp.headers
     assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert resp.headers.get("Cross-Origin-Opener-Policy") == "same-origin"
+    assert resp.headers.get("Cross-Origin-Resource-Policy") == "same-origin"
+    assert resp.headers.get("X-Permitted-Cross-Domain-Policies") == "none"
     assert resp.headers.get("X-Frame-Options") == "DENY"
     assert resp.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+    api_resp = client.get("/api/v1/commodities")
+    assert api_resp.status_code == 401
+    assert "no-store" in (api_resp.headers.get("Cache-Control") or "")
+
+
+def test_password_reset_rate_limiting(client):
+    headers = csrf_headers(client)
+    for _ in range(5):
+        r = client.post(
+            "/api/v1/auth/reset-password",
+            json={"token": "invalid-token-attempt", "new_password": "ValidPassword@123"},
+            headers=headers,
+        )
+        assert r.status_code == 400
+    limited = client.post(
+        "/api/v1/auth/reset-password",
+        json={"token": "invalid-token-attempt", "new_password": "ValidPassword@123"},
+        headers=headers,
+    )
+    assert limited.status_code == 429

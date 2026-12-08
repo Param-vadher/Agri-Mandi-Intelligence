@@ -59,12 +59,16 @@ def create_user_session(
     db.add(sess)
     db.commit()
 
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    is_https = request.url.scheme == "https" or forwarded_proto == "https"
+    cookie_secure = settings.SESSION_COOKIE_SECURE or is_https
+
     cookie_kwargs = {
         "key": settings.SESSION_COOKIE_NAME,
         "value": raw_token,
         "httponly": True,
         "samesite": settings.SESSION_COOKIE_SAMESITE,
-        "secure": settings.SESSION_COOKIE_SECURE,
+        "secure": cookie_secure,
         "path": "/",
     }
     if remember_me:
